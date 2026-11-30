@@ -391,20 +391,6 @@ def show_payment_dialog(row, plate, vendor_type, cat_price, deposit_amount, addo
     with bc2:
         st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'>Akaun: <b>557054621057</b><br>Remark: <b>PFMCBS + 4 digit tel</b><br><span style='color:#b45309; font-weight:600;'>Bayar penuh (full payment)</span></div>", unsafe_allow_html=True)
 
-    # --- ARAHAN LANGKAH DEMI LANGKAH ---
-    st.markdown(
-        "<div style='background:#f0fdf4; border-left:4px solid #16a34a; "
-        "border-radius:6px; padding:0.55rem 0.8rem; margin:0.3rem 0; "
-        "font-size:0.82rem; color:#14532d;'>"
-        "<b>📋 Langkah Pembayaran:</b><br>"
-        "1️⃣ Buat pembayaran <b>penuh</b> ke akaun di atas.<br>"
-        "2️⃣ Simpan resit / screenshot bukti bayaran.<br>"
-        "3️⃣ Klik butang di bawah untuk upload bukti & pilih lot.<br>"
-        "4️⃣ Tunggu pengesahan admin (2-3 hari bekerja)."
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
     st.link_button("📤 Upload bukti pembayaran dan pemilihan slot", ev_data.get("payment_form_url", form_url), width="stretch", type="primary")
     if st.button("Tutup", width="stretch"): st.rerun()
 
