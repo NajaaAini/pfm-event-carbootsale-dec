@@ -19,7 +19,6 @@ page_header()
 # ==========================================
 # 1. DATA EVENT & CONFIG
 # ==========================================
-# Baca dari session_state dulu, jika tiada baru baca query params
 event_key = st.session_state.get("selected_event") or st.query_params.get("event", "event_1")
 
 if event_key not in st.secrets:
@@ -345,14 +344,30 @@ def show_proof_uploaded_dialog(row, plate, proof_upload_time, products_text=""):
 
 @st.dialog("💳 Maklumat Pembayaran", width="large")
 def show_payment_dialog(row, plate, vendor_type, cat_price, deposit_amount, addon_price, total_price, admin_note="", products_text=""):
+    # --- HEADER JUMLAH ---
     st.markdown(
         f"<div style='text-align:center; padding:0.2rem 0 0.4rem 0;'>"
         f"<div style='font-size:0.7rem; color:#9a3412; font-weight:700; text-transform:uppercase;'>💰 Jumlah Perlu Dibayar</div>"
         f"<div style='font-size:1.8rem; font-weight:800; color:#7c2d12; line-height:1.1;'>{format_rm(total_price)}</div>"
+        f"<div style='font-size:0.78rem; color:#b45309; margin-top:0.35rem;'>"
+        f"⚠️ Sila buat pembayaran <b>penuh</b> mengikut jumlah di atas"
+        f"</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
-    
+
+    # --- KOTAK AMARAN PEMBAYARAN PENUH ---
+    st.markdown(
+        "<div style='background:#fef3c7; border-left:4px solid #d97706; "
+        "border-radius:6px; padding:0.55rem 0.8rem; margin:0.3rem 0; "
+        "font-size:0.82rem; color:#78350f;'>"
+        "💳 <b>Sila buat pembayaran penuh</b> — bayaran berperingkat tidak diterima. "
+        "Sertakan bukti bayaran bersama pemilihan lot."
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    # --- BREAKDOWN ---
     st.markdown(
         f"<div style='background:#fafaf9; border-radius:6px; padding:0.5rem 0.8rem; margin:0.3rem 0; font-size:0.82rem; color:#57534e; text-align:center;'>"
         f"📦 {vendor_type}: <b>{format_rm(cat_price)}</b> "
@@ -368,12 +383,27 @@ def show_payment_dialog(row, plate, vendor_type, cat_price, deposit_amount, addo
     if products_text:
         render_products_box(products_text)
 
+    # --- MAKLUMAT BANK ---
     st.markdown("<div style='font-size:0.7rem; color:#78716c; font-weight:700; text-transform:uppercase; margin-top:0.4rem;'>🏦 Maklumat Bank</div>", unsafe_allow_html=True)
     bc1, bc2 = st.columns(2)
     with bc1:
         st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'><b>MAYBANK</b><br>PRINTHERO MERCHANDISE</div>", unsafe_allow_html=True)
     with bc2:
-        st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'>Akaun: <b>557054621057</b><br>Remark: <b>PFMCBS + 4 digit tel</b></div>", unsafe_allow_html=True)
+        st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'>Akaun: <b>557054621057</b><br>Remark: <b>PFMCBS + 4 digit tel</b><br><span style='color:#b45309; font-weight:600;'>Bayar penuh (full payment)</span></div>", unsafe_allow_html=True)
+
+    # --- ARAHAN LANGKAH DEMI LANGKAH ---
+    st.markdown(
+        "<div style='background:#f0fdf4; border-left:4px solid #16a34a; "
+        "border-radius:6px; padding:0.55rem 0.8rem; margin:0.3rem 0; "
+        "font-size:0.82rem; color:#14532d;'>"
+        "<b>📋 Langkah Pembayaran:</b><br>"
+        "1️⃣ Buat pembayaran <b>penuh</b> ke akaun di atas.<br>"
+        "2️⃣ Simpan resit / screenshot bukti bayaran.<br>"
+        "3️⃣ Klik butang di bawah untuk upload bukti & pilih lot.<br>"
+        "4️⃣ Tunggu pengesahan admin (2-3 hari bekerja)."
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
     st.link_button("📤 Upload bukti pembayaran dan pemilihan slot", ev_data.get("payment_form_url", form_url), width="stretch", type="primary")
     if st.button("Tutup", width="stretch"): st.rerun()
@@ -451,9 +481,8 @@ def show_not_found_dialog(query):
 # 4. TOP NAVIGATION BAR (MENU PANTAS)
 # ==========================================
 if st.button("⬅️ Kembali ke Menu Utama"):
-    st.session_state.pop("selected_event", None) # Clear session
+    st.session_state.pop("selected_event", None)
     st.switch_page("info_page.py")
-
 
 nav_col1, nav_col2, nav_col3, nav_col4 = st.columns(4)
 with nav_col1:
@@ -653,6 +682,17 @@ pricing_rows = [
     {"Kategori Tapak": "Arts / Crafts & Lain-lain", "Kadar Sewa": format_rm(ev_data.get("price_others", 200)), "Deposit": format_rm(ev_data.get("deposit_others", 100))},
 ]
 st.dataframe(pd.DataFrame(pricing_rows), hide_index=True, use_container_width=True)
+
+# --- TAMBAHAN: NOTA PEMBAYARAN PENUH ---
+st.markdown(
+    "<div style='background:#fef3c7; border-left:4px solid #d97706; "
+    "border-radius:8px; padding:0.6rem 0.9rem; margin:0.5rem 0; "
+    "font-size:0.85rem; color:#78350f;'>"
+    "💳 <b>Nota Pembayaran:</b> Sila buat pembayaran <b>penuh</b> (sewa + deposit + add-on) "
+    "sebelum upload bukti. Bayaran berperingkat tidak diterima."
+    "</div>",
+    unsafe_allow_html=True,
+)
 
 st.divider()
 
