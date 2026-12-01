@@ -247,7 +247,7 @@ if events_list:
         bg_image_base64 = ""
         
         if ev["key"] == "event_1":
-            img_path = Path("assets/cbssh.png")
+            img_path = Path("assets/cbssh.jpeg")
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
         elif ev["key"] == "event_2":
