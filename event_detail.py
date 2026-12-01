@@ -674,7 +674,7 @@ st.markdown(
     "<div style='background:#fef3c7; border-left:4px solid #d97706; "
     "border-radius:8px; padding:0.6rem 0.9rem; margin:0.5rem 0; "
     "font-size:0.85rem; color:#78350f;'>"
-    "💳 <b>Nota Pembayaran:</b> Sila buat pembayaran <b>penuh</b> (sewa + deposit + add-on) "
+    "💳 <b>Nota Pembayaran:</b> Sila buat pembayaran <b>penuh</b> (sewa + deposit) "
     "sebelum upload bukti. Bayaran berperingkat tidak diterima."
     "</div>",
     unsafe_allow_html=True,
