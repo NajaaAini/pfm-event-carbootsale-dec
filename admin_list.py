@@ -18,9 +18,6 @@ COL_TYPE = "Kategori Produk/Product Category"
 COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
 
-# --- NAMA HEADER LOT YANG TEPAT IKUT GAMBAR ANDA ---
-LOT_COLS = ["Parking Lot", "F&B Lot", "Food Truck Lot", "Arts & Crafts Lot"]
-
 # --- Ambil event aktif ---
 if "active_event" in st.session_state:
     active_event = st.session_state["active_event"]
@@ -52,23 +49,30 @@ if "Paid" not in df.columns:
 else:
     df["Paid"] = df["Paid"].fillna(False).astype(bool)
 
-# --- AMBIL LOT NUMBER SECARA TEPAT ---
+# --- KOD DEBUG: CARI KOLUM YANG ADA PERKATAAN 'LOT' ---
+st.write("### 🔍 Debug: Nama Kolum Ditemui")
+st.write("Kolum yang ada perkataan 'lot' (tidak kira besar/kecil):")
+kolum_lot_dijumpai = [col for col in df.columns if "lot" in str(col).lower()]
+st.write(kolum_lot_dijumpai)
+
+st.write("Contoh data dari kolum tersebut (baris pertama):")
+for col in kolum_lot_dijumpai:
+    st.write(f"- **{col}**: `{df[col].iloc[0]}`")
+# -----------------------------------------------------------
+
 def get_lot_number(row):
     lots = []
-    for col in LOT_COLS:
-        if col in df.columns:
-            val = row[col]
-            # Pastikan ia tak kosong, tak 'nan', tak 'None', dan bukan '-'
-            if pd.notna(val):
-                val_str = str(val).strip()
-                if val_str not in ['', 'nan', 'None', '-']:
-                    lots.append(val_str)
+    for col in kolum_lot_dijumpai:
+        val = row[col]
+        if pd.notna(val):
+            val_str = str(val).strip()
+            # Buang jika kosong atau cuma ada '-'
+            if val_str not in ['', 'nan', 'None', '-']:
+                lots.append(val_str)
     
-    # Gabungkan jika ada lebih dari satu (contoh: "A5 / H13")
     return " / ".join(lots) if lots else "-"
 
 df["Lot No."] = df.apply(get_lot_number, axis=1)
-# ------------------------------------------
 
 st.title("📋 Senarai Penuh Vendor")
 st.caption("Cari, tapis, dan muat turun senarai vendor.")
@@ -115,19 +119,3 @@ display_df["Paid"] = display_df["Paid"].map({True: "✅ Yes", False: "❌ No"})
 display_df.columns = ["Lot No.", "Plate", "Nama", "Telefon", "Kategori", "Sub-Kat", "Status", "Paid"]
 
 st.dataframe(display_df, hide_index=True, use_container_width=True)
-st.caption(f"Jumlah dipaparkan: **{len(display_df)}** vendor")
-
-# Download (hasil yang telah ditapis + Tarikh pada nama fail)
-import io
-buffer = io.BytesIO()
-with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
-    display_df.to_excel(writer, index=False, sheet_name="Vendors")
-
-today_date = datetime.date.today().strftime("%d-%m-%Y")
-
-st.download_button(
-    label="📥 Muat Turun Excel",
-    data=buffer.getvalue(),
-    file_name=f"senarai_vendor_{event_name}_{today_date}.xlsx", 
-    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-)
