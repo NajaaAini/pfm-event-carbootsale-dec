@@ -99,12 +99,30 @@ def get_lot_info(plate):
 
     return bersih(parking), bersih(fnb), bersih(ft), bersih(arts)
 
+# ============================================================
+# FUNGSI FORMAT NOMBOR TELEFON (FIX ISU HILANG '0')
+# ============================================================
 def format_phone(raw):
     if pd.isna(raw) or str(raw).strip().lower() in ["nan", "none", ""]: 
         return "-"
+    
     s = str(raw).strip()
+    
+    # Buang .0 jika nombor dibaca sebagai float (contoh: 129696146.0)
     if s.endswith(".0"): 
         s = s[:-2]
+        
+    # Buang semua simbol (sengkang, spasi) untuk semak nombor asal
+    s_bersih = "".join(filter(str.isdigit, s))
+    
+    # Logik Automasi Tambah '0':
+    # Jika nombor bermula dengan '1' dan panjangnya 9 atau 10 digit (nombor Malaysia)
+    if s_bersih.startswith("1") and len(s_bersih) in [9, 10]:
+        s = "0" + s_bersih
+    else:
+        # Jika tidak, kekalkan digit asal (tapi dah buang simbol)
+        s = s_bersih 
+        
     return s
 
 # ============================================================
@@ -151,7 +169,7 @@ if not filtered_df.empty:
         plate = row[COL_PLATE]
         p_lot, f_lot, ft_lot, a_lot = get_lot_info(plate)
         
-        # --- CARI KOLUM PRODUK SECARA AUTO (Jaga-jaga jika ejaan tak sama 100%) ---
+        # --- CARI KOLUM PRODUK SECARA AUTO ---
         kolum_produk_sebenar = None
         for c in df.columns:
             if "senarai produk" in str(c).lower():
@@ -170,7 +188,7 @@ if not filtered_df.empty:
             "No Telefon": format_phone(row.get(COL_PHONE)),
             "Nama": row.get(COL_NAME),
             "Kategori": row.get(COL_TYPE),
-            "Produk Dijual": produk_val,  # Ini akan ambil terus dari Google Sheets
+            "Produk Dijual": produk_val,  # Ambil terus dari Google Sheets
             "Parking Lot": p_lot,
             "F&B Lot": f_lot,
             "Food Truck Lot": ft_lot,
