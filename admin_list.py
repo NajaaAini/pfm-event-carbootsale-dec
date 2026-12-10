@@ -81,6 +81,7 @@ if payments_df is None or payments_df.empty:
 
 for col in ["Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"]:
     if col not in payments_df.columns: payments_df[col] = ""
+    
 payments_df["_plate_norm"] = payments_df["Plate Number"].apply(clean_plate)
 
 def get_vendor_payment_info(plate):
@@ -152,41 +153,33 @@ if search:
 if filtered_df.empty:
     st.warning("Tiada vendor sepadan dengan tapisan anda.")
 else:
-    display_df = filtered_df.copy()
+    # Sediakan list kosong untuk simpan data
+    rows = []
     
-    # Tarik data Lot
-    display_df["Parking Lot"] = display_df[COL_PLATE].apply(lambda p: get_vendor_payment_info(p)["parking_lot"] or "-")
-    display_df["F&B Lot"] = display_df[COL_PLATE].apply(lambda p: get_vendor_payment_info(p)["fnb_lot"] or "-")
-    display_df["Food Truck Lot"] = display_df[COL_PLATE].apply(lambda p: get_vendor_payment_info(p).get("ft_lot", "") or "-")
-    display_df["Arts & Crafts Lot"] = display_df[COL_PLATE].apply(lambda p: get_vendor_payment_info(p)["arts_lot"] or "-")
-
-    # Pilih HANYA 10 kolum yang diminta
-    kolum_penting = [
-        COL_PLATE, 
-        COL_PHONE, 
-        COL_NAME, 
-        COL_TYPE, 
-        "Parking Lot", 
-        "F&B Lot", 
-        "Food Truck Lot", 
-        "Arts & Crafts Lot", 
-        "Status", 
-        "Paid"
-    ]
+    # Gunakan loop standard python untuk elak isu duplicate column
+    for _, row in filtered_df.iterrows():
+        plate = row.get(COL_PLATE, "-")
+        info = get_vendor_payment_info(plate)
+        
+        # Ambil data asas
+        row_data = {
+            "Plate No": str(plate),
+            "No Telefon": format_phone_display(row.get(COL_PHONE, "")),
+            "Nama": str(row.get(COL_NAME, "-")),
+            "Kategori": str(row.get(COL_TYPE, "-")),
+            "Parking Lot": info.get("parking_lot") or "-",
+            "F&B Lot": info.get("fnb_lot") or "-",
+            "Food Truck Lot": info.get("ft_lot") or "-",
+            "Arts & Crafts": info.get("arts_lot") or "-",
+            "Status": str(row.get("Status", "-")),
+            "Paid": "✅ Yes" if row.get("Paid") else "❌ No"
+        }
+        rows.append(row_data)
+        
+    # Convert ke DataFrame
+    display_df = pd.DataFrame(rows)
     
-    display_df = display_df[kolum_penting]
-
-    # Format Phone & Paid
-    display_df[COL_PHONE] = display_df[COL_PHONE].apply(format_phone_display)
-    display_df["Paid"] = display_df["Paid"].map({True: "✅ Yes", False: "❌ No"})
-
-    # Kemas kini untuk Streamlit
-    for c in display_df.columns:
-        display_df[c] = display_df[c].astype(str)
-
-    # Tukar nama header sikit supaya nampak cantik
-    display_df.columns = ["Plate No", "No Telefon", "Nama", "Kategori", "Parking Lot", "F&B Lot", "Food Truck Lot", "Arts & Crafts", "Status", "Paid"]
-
+    # Paparkan jadual
     st.dataframe(
         display_df,
         hide_index=True,
