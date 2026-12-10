@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import io
+import re
 from datetime import datetime
 from streamlit_gsheets import GSheetsConnection
 from style import apply_style
@@ -19,6 +20,7 @@ if not st.session_state.get("is_admin", False):
 COL_NAME = "Nama Perniagaan Syarikat"
 COL_PHONE = "Nombor Telefon/Phone Number"
 COL_TYPE = "Kategori Produk/Product Category"
+COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
 
 # --- Ambil event aktif ---
@@ -37,7 +39,7 @@ SHEET_URL = (
 )
 
 # ============================================================
-# FUNGSI BANTUAN
+# FUNGSI BANTUAN (Sama macam dalam admin_dashboard)
 # ============================================================
 def clean_plate(p):
     if p is None or pd.isna(p): return ""
@@ -74,12 +76,12 @@ else: df["Status"] = df["Status"].fillna("Pending").astype(str).str.title()
 if "Paid" not in df.columns: df["Paid"] = False
 else: df["Paid"] = df["Paid"].apply(_clean_bool)
 
-# --- LOAD PAYMENTS (Untuk dapatkan Lot) ---
+# --- LOAD PAYMENTS ---
 payments_df = load_sheet_safe(conn, "Payments", ttl=0, spreadsheet_url=SHEET_URL)
 if payments_df is None or payments_df.empty:
-    payments_df = pd.DataFrame(columns=["Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"])
+    payments_df = pd.DataFrame(columns=["Timestamp", "Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"])
 
-for col in ["Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"]:
+for col in ["Timestamp", "Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"]:
     if col not in payments_df.columns: payments_df[col] = ""
     
 payments_df["_plate_norm"] = payments_df["Plate Number"].apply(clean_plate)
@@ -90,17 +92,24 @@ def get_vendor_payment_info(plate):
     if matched.empty:
         return {"parking_lot": "", "fnb_lot": "", "ft_lot": "", "arts_lot": ""}
     
+    # Ambil rekod terkini
+    try: matched = matched.sort_values("Timestamp", ascending=False)
+    except: pass
     latest = matched.iloc[0]
     
+    # Fungsi cari kolum (diambil terus dari admin_dashboard)
     def _find_col(df_, *candidates):
         for col in df_.columns:
-            if any(cand.lower() in str(col).lower() for cand in candidates): return col
+            col_clean = str(col).lower().replace(" ", "")
+            for cand in candidates:
+                if cand.lower().replace(" ", "") in col_clean:
+                    return col
         return None
         
-    col_parking = _find_col(payments_df, "Pilih parking lot", "Parking Lot")
-    col_fnb = _find_col(payments_df, "Pilih F&B Lot", "F&B Lot")
-    col_ft = _find_col(payments_df, "Pilih Food Truck Lot", "Food Truck Lot")
-    col_arts = _find_col(payments_df, "Pilih Arts/Crafts & Others Lot", "Arts & Crafts Lot")
+    col_parking = _find_col(payments_df, "Pilih parking lot", "Parking Lot", "Parking")
+    col_fnb     = _find_col(payments_df, "Pilih F&B Lot", "F&B Lot", "FNB Lot", "F&B")
+    col_ft      = _find_col(payments_df, "Pilih Food Truck Lot", "Food Truck Lot", "Food Truck", "FT Lot")
+    col_arts    = _find_col(payments_df, "Pilih Arts/Crafts & Others Lot", "Arts & Crafts Lot", "Arts Lot")
     
     def _get(col):
         if not col: return ""
@@ -153,33 +162,34 @@ if search:
 if filtered_df.empty:
     st.warning("Tiada vendor sepadan dengan tapisan anda.")
 else:
-    # Sediakan list kosong untuk simpan data
-    rows = []
+    vd_rows = []
     
-    # Gunakan loop standard python untuk elak isu duplicate column
+    # Loop melalui setiap vendor (sama macam Section 6 admin_dashboard)
     for _, row in filtered_df.iterrows():
-        plate = row.get(COL_PLATE, "-")
+        plate = row[COL_PLATE]
         info = get_vendor_payment_info(plate)
         
-        # Ambil data asas
-        row_data = {
-            "Plate No": str(plate),
+        # Bina dictionary untuk setiap baris
+        vd_rows.append({
+            "Plate No": plate,
             "No Telefon": format_phone_display(row.get(COL_PHONE, "")),
-            "Nama": str(row.get(COL_NAME, "-")),
-            "Kategori": str(row.get(COL_TYPE, "-")),
-            "Parking Lot": info.get("parking_lot") or "-",
-            "F&B Lot": info.get("fnb_lot") or "-",
-            "Food Truck Lot": info.get("ft_lot") or "-",
-            "Arts & Crafts": info.get("arts_lot") or "-",
-            "Status": str(row.get("Status", "-")),
+            "Nama": row.get(COL_NAME, ""),
+            "Kategori": row.get(COL_TYPE, ""),
+            "Parking Lot": info.get("parking_lot", "") or "-",
+            "F&B Lot": info.get("fnb_lot", "") or "-",
+            "Food Truck Lot": info.get("ft_lot", "") or "-",
+            "Arts & Crafts": info.get("arts_lot", "") or "-",
+            "Status": row.get("Status", "Pending"),
             "Paid": "✅ Yes" if row.get("Paid") else "❌ No"
-        }
-        rows.append(row_data)
-        
-    # Convert ke DataFrame
-    display_df = pd.DataFrame(rows)
-    
-    # Paparkan jadual
+        })
+
+    # Tukar ke DataFrame
+    display_df = pd.DataFrame(vd_rows)
+
+    # Pastikan semua data adalah string supaya Streamlit boleh render
+    for c in display_df.columns:
+        display_df[c] = display_df[c].astype(str)
+
     st.dataframe(
         display_df,
         hide_index=True,
