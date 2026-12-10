@@ -1,11 +1,10 @@
 import streamlit as st
 import pandas as pd
-import io
-import re
-from datetime import datetime
 from streamlit_gsheets import GSheetsConnection
 from style import apply_style
 from components import page_header, load_sheet_safe, get_active_event
+import datetime
+import io
 
 st.set_page_config(page_title="Admin - Senarai Vendor", layout="wide")
 apply_style()
@@ -14,9 +13,6 @@ page_header()
 if not st.session_state.get("is_admin", False):
     st.error("Sila log masuk di sidebar kiri."); st.stop()
 
-# ============================================================
-# KONFIGURASI KOLUM
-# ============================================================
 COL_NAME = "Nama Perniagaan Syarikat"
 COL_PHONE = "Nombor Telefon/Phone Number"
 COL_TYPE = "Kategori Produk/Product Category"
@@ -38,102 +34,81 @@ SHEET_URL = (
     or st.secrets.get("connections", {}).get("gsheets", {}).get("spreadsheet", "")
 )
 
-# ============================================================
-# FUNGSI BANTUAN (Sama macam dalam admin_dashboard)
-# ============================================================
-def clean_plate(p):
-    if p is None or pd.isna(p): return ""
-    return "".join(e for e in str(p) if e.isalnum()).upper()
-
-def format_phone_display(raw):
-    if raw is None or pd.isna(raw): return "-"
-    cleaned = str(raw).strip().lstrip("'")
-    if cleaned.endswith(".0"): cleaned = cleaned[:-2]
-    digits = "".join(filter(str.isdigit, cleaned))
-    if digits.startswith("60"): digits = "0" + digits[2:]
-    elif digits.startswith("1"): digits = "0" + digits
-    if len(digits) == 11: return f"{digits[:3]}-{digits[3:7]} {digits[7:]}"
-    elif len(digits) == 10: return f"{digits[:2]}-{digits[2:6]} {digits[6:]}"
-    return digits
-
-def _clean_bool(val):
-    if pd.isna(val) or val is None: return False
-    if isinstance(val, bool): return val
-    return str(val).strip().lower() in ["true", "1", "1.0", "yes", "ya", "y", "paid", "checked"]
-
-# ============================================================
-# SAMBUNG & LOAD DATA
-# ============================================================
 conn = st.connection("gsheets", type=GSheetsConnection)
-df = load_sheet_safe(conn, "Vendors", ttl=0, spreadsheet_url=SHEET_URL)
 
+# ============================================================
+# LOAD DATA (Sama macam kod asal yang berjaya)
+# ============================================================
+df = load_sheet_safe(conn, "Vendors", ttl=0, spreadsheet_url=SHEET_URL)
 if df is None: st.stop()
 
-# --- PERISAI KESELAMATAN ---
-if "Status" not in df.columns: df["Status"] = "Pending"
-else: df["Status"] = df["Status"].fillna("Pending").astype(str).str.title()
+if "Status" not in df.columns:
+    df["Status"] = "Pending"
+else:
+    df["Status"] = df["Status"].fillna("Pending").astype(str).str.title()
 
-if "Paid" not in df.columns: df["Paid"] = False
-else: df["Paid"] = df["Paid"].apply(_clean_bool)
+if "Paid" not in df.columns:
+    df["Paid"] = False
+else:
+    df["Paid"] = df["Paid"].apply(lambda x: str(x).lower() in ["true", "1", "yes", "paid"] if pd.notna(x) else False)
 
-# --- LOAD PAYMENTS ---
+# Load data dari sheet Payments untuk dapatkan Lot
 payments_df = load_sheet_safe(conn, "Payments", ttl=0, spreadsheet_url=SHEET_URL)
-if payments_df is None or payments_df.empty:
-    payments_df = pd.DataFrame(columns=["Timestamp", "Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"])
-
-for col in ["Timestamp", "Plate Number", "Pilih parking lot", "Pilih F&B Lot", "Pilih Arts/Crafts & Others Lot", "Pilih Food Truck Lot"]:
-    if col not in payments_df.columns: payments_df[col] = ""
-    
-payments_df["_plate_norm"] = payments_df["Plate Number"].apply(clean_plate)
-
-def get_vendor_payment_info(plate):
-    normalized = clean_plate(plate)
-    matched = payments_df[payments_df["_plate_norm"] == normalized]
-    if matched.empty:
-        return {"parking_lot": "", "fnb_lot": "", "ft_lot": "", "arts_lot": ""}
-    
-    # Ambil rekod terkini
-    try: matched = matched.sort_values("Timestamp", ascending=False)
-    except: pass
-    latest = matched.iloc[0]
-    
-    # Fungsi cari kolum (diambil terus dari admin_dashboard)
-    def _find_col(df_, *candidates):
-        for col in df_.columns:
-            col_clean = str(col).lower().replace(" ", "")
-            for cand in candidates:
-                if cand.lower().replace(" ", "") in col_clean:
-                    return col
-        return None
-        
-    col_parking = _find_col(payments_df, "Pilih parking lot", "Parking Lot", "Parking")
-    col_fnb     = _find_col(payments_df, "Pilih F&B Lot", "F&B Lot", "FNB Lot", "F&B")
-    col_ft      = _find_col(payments_df, "Pilih Food Truck Lot", "Food Truck Lot", "Food Truck", "FT Lot")
-    col_arts    = _find_col(payments_df, "Pilih Arts/Crafts & Others Lot", "Arts & Crafts Lot", "Arts Lot")
-    
-    def _get(col):
-        if not col: return ""
-        val = latest.get(col, "")
-        return "" if pd.isna(val) or str(val).strip().lower() in ("nan", "none", "") else str(val).strip()
-
-    return {
-        "parking_lot": _get(col_parking),
-        "fnb_lot": _get(col_fnb),
-        "ft_lot": _get(col_ft),
-        "arts_lot": _get(col_arts),
-    }
+if payments_df is None:
+    payments_df = pd.DataFrame()
 
 # ============================================================
-# UI UTAMA — SENARAI VENDOR
+# FUNGSI CARI LOT (Berdasarkan logik asal yang berjaya)
+# ============================================================
+def clean_plate(p):
+    return "".join(e for e in str(p) if e.isalnum()).upper()
+
+def get_lot_info(plate):
+    if payments_df.empty: return "-", "-", "-", "-"
+    
+    # Cari padanan plate
+    payments_df["_plate"] = payments_df["Plate Number"].apply(clean_plate)
+    match = payments_df[payments_df["_plate"] == clean_plate(plate)]
+    
+    if match.empty: return "-", "-", "-", "-"
+    
+    # Ambil baris terakhir
+    row = match.iloc[-1]
+    
+    # Fungsi bantuan cari nama kolum
+    def cari(kata_kunci):
+        for col in payments_df.columns:
+            if kata_kunci.lower() in str(col).lower():
+                return str(row.get(col, "-")).strip()
+        return "-"
+
+    parking = cari("parking")
+    fnb = cari("f&b lot")
+    ft = cari("food truck")
+    arts = cari("arts")
+    
+    # Buang 'nan'
+    def bersih(val):
+        return "-" if val.lower() in ["nan", "none", ""] else val
+
+    return bersih(parking), bersih(fnb), bersih(ft), bersih(arts)
+
+def format_phone(raw):
+    if pd.isna(raw): return "-"
+    s = str(raw).strip()
+    if s.endswith(".0"): s = s[:-2]
+    return s
+
+# ============================================================
+# UI UTAMA
 # ============================================================
 st.title("📋 Senarai Penuh Vendor")
 st.caption("Cari, tapis, dan muat turun senarai vendor.")
 
-# --- FILTER BAR ---
+# --- FILTER ---
 f1, f2, f3, f4 = st.columns([1, 1, 1, 2])
 with f1:
-    status_options = df["Status"].dropna().unique().tolist()
-    status_filter = st.multiselect("Status", options=status_options, default=status_options)
+    status_filter = st.multiselect("Status", options=["Pending", "Approved", "Rejected", "Cancelled"], default=["Pending", "Approved"])
 with f2:
     paid_filter = st.selectbox("Paid", options=["Semua", "Paid ✅", "Belum Bayar ❌"])
 with f3:
@@ -158,58 +133,52 @@ if search:
         filtered_df[COL_PLATE].astype(str).str.lower().str.contains(search, na=False)
     ]
 
-# --- BINA PAPARAN JADUAL (HANYA 10 KOLUM PENTING) ---
-if filtered_df.empty:
-    st.warning("Tiada vendor sepadan dengan tapisan anda.")
-else:
-    vd_rows = []
+# ============================================================
+# PAPARAN JADUAL (10 KOLUM SAHAJA)
+# ============================================================
+if not filtered_df.empty:
     
-    # Loop melalui setiap vendor (sama macam Section 6 admin_dashboard)
-    for _, row in filtered_df.iterrows():
+    # Sediakan list kosong
+    data_paparan = []
+    
+    # Loop setiap baris
+    for index, row in filtered_df.iterrows():
         plate = row[COL_PLATE]
-        info = get_vendor_payment_info(plate)
         
-        # Bina dictionary untuk setiap baris
-        vd_rows.append({
+        # Ambil Lot guna fungsi get_lot_info
+        p_lot, f_lot, ft_lot, a_lot = get_lot_info(plate)
+        
+        data_paparan.append({
             "Plate No": plate,
-            "No Telefon": format_phone_display(row.get(COL_PHONE, "")),
-            "Nama": row.get(COL_NAME, ""),
-            "Kategori": row.get(COL_TYPE, ""),
-            "Parking Lot": info.get("parking_lot", "") or "-",
-            "F&B Lot": info.get("fnb_lot", "") or "-",
-            "Food Truck Lot": info.get("ft_lot", "") or "-",
-            "Arts & Crafts": info.get("arts_lot", "") or "-",
-            "Status": row.get("Status", "Pending"),
+            "No Telefon": format_phone(row.get(COL_PHONE)),
+            "Nama": row.get(COL_NAME),
+            "Kategori": row.get(COL_TYPE),
+            "Parking Lot": p_lot,
+            "F&B Lot": f_lot,
+            "Food Truck Lot": ft_lot,
+            "Arts & Crafts": a_lot,
+            "Status": row.get("Status"),
             "Paid": "✅ Yes" if row.get("Paid") else "❌ No"
         })
-
-    # Tukar ke DataFrame
-    display_df = pd.DataFrame(vd_rows)
-
-    # Pastikan semua data adalah string supaya Streamlit boleh render
-    for c in display_df.columns:
-        display_df[c] = display_df[c].astype(str)
-
-    st.dataframe(
-        display_df,
-        hide_index=True,
-        use_container_width=True,
-        height=min(max(len(display_df) * 35 + 45, 300), 700)
-    )
-
-    # --- MUAT TURUN EXCEL ---
-    st.markdown("<br>", unsafe_allow_html=True)
-    buffer = io.BytesIO()
-    
-    with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
-        display_df.to_excel(writer, index=False, sheet_name="Senarai Vendor")
         
-    today_date = datetime.now().strftime("%d-%m-%Y")
+    # Tukar ke DataFrame
+    display_df = pd.DataFrame(data_paparan)
     
+    # Papar
+    st.dataframe(display_df, hide_index=True, use_container_width=True)
+    
+    # --- DOWNLOAD ---
+    st.markdown("---")
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
+        display_df.to_excel(writer, index=False, sheet_name="Vendor")
+        
     st.download_button(
-        label="📥 Muat Turun Excel (Hasil Tapisan)",
+        label="📥 Muat Turun Excel",
         data=buffer.getvalue(),
-        file_name=f"senarai_vendor_{event_name}_{today_date}.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True
+        file_name=f"senarai_vendor_{datetime.date.today()}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
+
+else:
+    st.warning("Tiada data untuk dipaparkan. Sila ubah tapisan anda.")
