@@ -3,7 +3,7 @@ import pandas as pd
 from streamlit_gsheets import GSheetsConnection
 from style import apply_style
 from components import page_header, load_sheet_safe, get_active_event
-import datetime # Tambah import untuk tarikh
+import datetime
 
 st.set_page_config(page_title="Admin - Senarai Vendor", layout="wide")
 apply_style()
@@ -17,11 +17,6 @@ COL_PHONE = "Nombor Telefon/Phone Number"
 COL_TYPE = "Kategori Produk/Product Category"
 COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
-
-# --- Kolum untuk Lot Number (Pastikan nama ini sama dengan header dalam Google Sheet anda) ---
-COL_LOT_CAR = "Pilih parking lot"
-COL_LOT_FNB = "Pilih F&B Lot"
-COL_LOT_ARTS = "Pilih Arts/Crafts & Others Lot"
 
 # --- Ambil event aktif ---
 if "active_event" in st.session_state:
@@ -54,19 +49,27 @@ if "Paid" not in df.columns:
 else:
     df["Paid"] = df["Paid"].fillna(False).astype(bool)
 
-# --- TAMBAHAN: Gabungkan Lot Number ---
-def get_lot_number(row):
-    # Ambil nilai dari kolum lot masing-masing, jika kosong buat ignore
-    val_car = str(row.get(COL_LOT_CAR, "")).strip() if pd.notna(row.get(COL_LOT_CAR)) else ""
-    val_fnb = str(row.get(COL_LOT_FNB, "")).strip() if pd.notna(row.get(COL_LOT_FNB)) else ""
-    val_arts = str(row.get(COL_LOT_ARTS, "")).strip() if pd.notna(row.get(COL_LOT_ARTS)) else ""
-    
-    # Kumpulkan lot yang ada (buang string 'nan' atau 'None')
-    lots = [v for v in [val_car, val_fnb, val_arts] if v.lower() not in ['', 'nan', 'none']]
-    return lots[0] if lots else "-"
+# =========================================================================
+# --- TAMBAHAN: CARI KOLUM LOT SECARA AUTOMATIK ---
+# Kod ini akan cari mana-mana kolum yang mengandungi perkataan 'lot' 
+# (tidak kira huruf besar/kecil atau ada ruang kosong)
+# =========================================================================
+kolum_lot_dijumpai = [col for col in df.columns if "lot" in str(col).lower()]
 
+def get_lot_number(row):
+    lots = []
+    for col in kolum_lot_dijumpai:
+        val = row[col]
+        # Jika sel tidak kosong dan bukan 'nan'
+        if pd.notna(val) and str(val).strip().lower() not in ['', 'nan', 'none', '-']:
+            lots.append(str(val).strip())
+    
+    # Cantumkan jika ada lebih dari satu lot (contoh: A5, I1)
+    return " / ".join(lots) if lots else "-"
+
+# Jalankan fungsi untuk setiap baris
 df["Lot No."] = df.apply(get_lot_number, axis=1)
-# ------------------------------------------
+# =========================================================================
 
 st.title("📋 Senarai Penuh Vendor")
 st.caption("Cari, tapis, dan muat turun senarai vendor.")
@@ -105,7 +108,7 @@ if search:
         filtered_df[COL_PLATE].astype(str).str.lower().str.contains(search, na=False)
     ]
 
-# Paparan (Tukar 'No. Slot' kepada 'Lot No.')
+# Paparan
 display_df = filtered_df[
     ["Lot No.", COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, "Status", "Paid"]
 ].copy()
@@ -115,19 +118,17 @@ display_df.columns = ["Lot No.", "Plate", "Nama", "Telefon", "Kategori", "Sub-Ka
 st.dataframe(display_df, hide_index=True, use_container_width=True)
 st.caption(f"Jumlah dipaparkan: **{len(display_df)}** vendor")
 
-# Download (hasil yang telah ditapis + Tarikh pada nama fail)
+# Download
 import io
 buffer = io.BytesIO()
 with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
     display_df.to_excel(writer, index=False, sheet_name="Vendors")
 
-# Dapatkan tarikh hari ini (Format: DD-MM-YYYY)
 today_date = datetime.date.today().strftime("%d-%m-%Y")
 
 st.download_button(
     label="📥 Muat Turun Excel",
     data=buffer.getvalue(),
-    # Nama fail ditambah tarikh
     file_name=f"senarai_vendor_{event_name}_{today_date}.xlsx", 
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
