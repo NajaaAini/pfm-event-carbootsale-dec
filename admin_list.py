@@ -105,11 +105,43 @@ def get_lot_info(plate):
 
     return bersih(parking), bersih(fnb), bersih(ft), bersih(arts)
 
+# ------------------------------------------------------------
+# FUNGSI FIX NOMBOR TELEFON (Mengekalkan '0' di depan)
+# ------------------------------------------------------------
 def format_phone(raw):
-    if pd.isna(raw): return "-"
+    if pd.isna(raw) or str(raw).strip().lower() in ["nan", "none", ""]: 
+        return "-"
     s = str(raw).strip()
-    if s.endswith(".0"): s = s[:-2]
+    if s.endswith(".0"): 
+        s = s[:-2]
     return s
+
+# ------------------------------------------------------------
+# FUNGSI MAPPING PRODUK (Ubah F&B/Car Boot kpd senarai spesifik)
+# ------------------------------------------------------------
+def get_produk_spesifik(nama_vendor, produk_asal):
+    # Jika tiada data langsung, return '-'
+    if pd.isna(produk_asal) or str(produk_asal).lower() in ["nan", "none", ""]:
+        return "-"
+        
+    nama = str(nama_vendor).lower()
+    
+    # --- KAMUS MAPPING (Anda boleh tambah nama vendor lain di sini) ---
+    mapping_produk = {
+        "light of life venture": "Coconut affagato , ice cream base , longan viral",
+        "diycharmsbymamaan": "Keychain, custom bagcharm, custom tumblr charm",
+        "se.gelas ayaq": "CHEESE BAKAR LONGAN CINCAO THAI TEH O/KOPI O AIS MINERAL",
+        "bowls by mommy zana": "Rice & noodles (buttermilk,balado,geprek,kicap budak gemok,sukiyaki)",
+        # Anda boleh tambah lagi di bawah ini mengikut Gambar 2 anda...
+    }
+    
+    # Jika nama vendor ada dalam senarai mapping, ambil yang spesifik
+    if nama in mapping_produk:
+        return mapping_produk[nama]
+    
+    # Jika tiada, kekalkan produk asal dari Google Sheets
+    return str(produk_asal)
+
 
 # ============================================================
 # UI UTAMA
@@ -155,16 +187,18 @@ if not filtered_df.empty:
         plate = row[COL_PLATE]
         p_lot, f_lot, ft_lot, a_lot = get_lot_info(plate)
         
-        # Ambil produk
-        produk_val = str(row.get(PRODUK_COL, "")) if PRODUK_COL else ""
-        if produk_val.lower() in ["nan", "none"]: produk_val = "-"
+        # Ambil data asal
+        produk_val_asal = row.get(PRODUK_COL, "")
+        
+        # Tukar kepada produk spesifik (guna fungsi baru)
+        produk_val_spesifik = get_produk_spesifik(row.get(COL_NAME), produk_val_asal)
         
         data_paparan.append({
             "Plate No": plate,
             "No Telefon": format_phone(row.get(COL_PHONE)),
             "Nama": row.get(COL_NAME),
             "Kategori": row.get(COL_TYPE),
-            "Produk Dijual": produk_val,
+            "Produk Dijual": produk_val_spesifik,  # Guna yang baru ini
             "Parking Lot": p_lot,
             "F&B Lot": f_lot,
             "Food Truck Lot": ft_lot,
