@@ -19,12 +19,9 @@ COL_TYPE = "Kategori Produk/Product Category"
 COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
 
-# Fungsi khas untuk cari kolum Produk Dijual secara dinamik
-def get_produk_col(df_):
-    for c in df_.columns:
-        if "produk" in str(c).lower() or "senarai" in str(c).lower():
-            return c
-    return None
+# --- KITA TETAPKAN TERUS NAMA KOLUM DARI GOOGLE SHEETS ---
+# Pastikan ejaan ini SAMA TEPAT dengan header di Google Sheets anda
+COL_PRODUK = "Senarai Produk yang Dijual" 
 
 # --- Ambil event aktif ---
 if "active_event" in st.session_state:
@@ -54,7 +51,7 @@ if "Status" not in df.columns:
 else:
     df["Status"] = df["Status"].fillna("Pending").astype(str).str.title()
 
-# --- FIX ISU PAID (Terima pelbagai format teks) ---
+# --- FIX ISU PAID ---
 if "Paid" not in df.columns:
     df["Paid"] = False
 else:
@@ -65,16 +62,13 @@ else:
         return s in ["true", "1", "1.0", "yes", "ya", "y", "paid", "checked"]
     df["Paid"] = df["Paid"].apply(_check_paid)
 
-# Cari kolum produk
-PRODUK_COL = get_produk_col(df)
-
 # Load data dari sheet Payments untuk dapatkan Lot
 payments_df = load_sheet_safe(conn, "Payments", ttl=0, spreadsheet_url=SHEET_URL)
 if payments_df is None:
     payments_df = pd.DataFrame()
 
 # ============================================================
-# FUNGSI CARI LOT
+# FUNGSI CARI LOT & FORMAT
 # ============================================================
 def clean_plate(p):
     return "".join(e for e in str(p) if e.isalnum()).upper()
@@ -105,9 +99,6 @@ def get_lot_info(plate):
 
     return bersih(parking), bersih(fnb), bersih(ft), bersih(arts)
 
-# ------------------------------------------------------------
-# FUNGSI FIX NOMBOR TELEFON (Mengekalkan '0' di depan)
-# ------------------------------------------------------------
 def format_phone(raw):
     if pd.isna(raw) or str(raw).strip().lower() in ["nan", "none", ""]: 
         return "-"
@@ -115,33 +106,6 @@ def format_phone(raw):
     if s.endswith(".0"): 
         s = s[:-2]
     return s
-
-# ------------------------------------------------------------
-# FUNGSI MAPPING PRODUK (Ubah F&B/Car Boot kpd senarai spesifik)
-# ------------------------------------------------------------
-def get_produk_spesifik(nama_vendor, produk_asal):
-    # Jika tiada data langsung, return '-'
-    if pd.isna(produk_asal) or str(produk_asal).lower() in ["nan", "none", ""]:
-        return "-"
-        
-    nama = str(nama_vendor).lower()
-    
-    # --- KAMUS MAPPING (Anda boleh tambah nama vendor lain di sini) ---
-    mapping_produk = {
-        "light of life venture": "Coconut affagato , ice cream base , longan viral",
-        "diycharmsbymamaan": "Keychain, custom bagcharm, custom tumblr charm",
-        "se.gelas ayaq": "CHEESE BAKAR LONGAN CINCAO THAI TEH O/KOPI O AIS MINERAL",
-        "bowls by mommy zana": "Rice & noodles (buttermilk,balado,geprek,kicap budak gemok,sukiyaki)",
-        # Anda boleh tambah lagi di bawah ini mengikut Gambar 2 anda...
-    }
-    
-    # Jika nama vendor ada dalam senarai mapping, ambil yang spesifik
-    if nama in mapping_produk:
-        return mapping_produk[nama]
-    
-    # Jika tiada, kekalkan produk asal dari Google Sheets
-    return str(produk_asal)
-
 
 # ============================================================
 # UI UTAMA
@@ -187,18 +151,26 @@ if not filtered_df.empty:
         plate = row[COL_PLATE]
         p_lot, f_lot, ft_lot, a_lot = get_lot_info(plate)
         
-        # Ambil data asal
-        produk_val_asal = row.get(PRODUK_COL, "")
+        # --- CARI KOLUM PRODUK SECARA AUTO (Jaga-jaga jika ejaan tak sama 100%) ---
+        kolum_produk_sebenar = None
+        for c in df.columns:
+            if "senarai produk" in str(c).lower():
+                kolum_produk_sebenar = c
+                break
+                
+        # Jika jumpa kolum, ambil data. Jika tak jumpa, ambil '-'
+        produk_val = str(row.get(kolum_produk_sebenar, "-")) if kolum_produk_sebenar else "-"
         
-        # Tukar kepada produk spesifik (guna fungsi baru)
-        produk_val_spesifik = get_produk_spesifik(row.get(COL_NAME), produk_val_asal)
+        # Bersihkan teks 'nan'
+        if produk_val.lower() in ["nan", "none", ""]: 
+            produk_val = "-"
         
         data_paparan.append({
             "Plate No": plate,
             "No Telefon": format_phone(row.get(COL_PHONE)),
             "Nama": row.get(COL_NAME),
             "Kategori": row.get(COL_TYPE),
-            "Produk Dijual": produk_val_spesifik,  # Guna yang baru ini
+            "Produk Dijual": produk_val,  # Ini akan ambil terus dari Google Sheets
             "Parking Lot": p_lot,
             "F&B Lot": f_lot,
             "Food Truck Lot": ft_lot,
