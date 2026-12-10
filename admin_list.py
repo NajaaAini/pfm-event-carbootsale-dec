@@ -19,6 +19,13 @@ COL_TYPE = "Kategori Produk/Product Category"
 COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
 
+# Fungsi khas untuk cari kolum Produk Dijual secara dinamik
+def get_produk_col(df_):
+    for c in df_.columns:
+        if "produk" in str(c).lower() or "senarai" in str(c).lower():
+            return c
+    return None
+
 # --- Ambil event aktif ---
 if "active_event" in st.session_state:
     active_event = st.session_state["active_event"]
@@ -37,7 +44,7 @@ SHEET_URL = (
 conn = st.connection("gsheets", type=GSheetsConnection)
 
 # ============================================================
-# LOAD DATA (Sama macam kod asal yang berjaya)
+# LOAD DATA
 # ============================================================
 df = load_sheet_safe(conn, "Vendors", ttl=0, spreadsheet_url=SHEET_URL)
 if df is None: st.stop()
@@ -47,10 +54,19 @@ if "Status" not in df.columns:
 else:
     df["Status"] = df["Status"].fillna("Pending").astype(str).str.title()
 
+# --- FIX ISU PAID (Terima pelbagai format teks) ---
 if "Paid" not in df.columns:
     df["Paid"] = False
 else:
-    df["Paid"] = df["Paid"].apply(lambda x: str(x).lower() in ["true", "1", "yes", "paid"] if pd.notna(x) else False)
+    def _check_paid(val):
+        if pd.isna(val): return False
+        if isinstance(val, bool): return val
+        s = str(val).strip().lower()
+        return s in ["true", "1", "1.0", "yes", "ya", "y", "paid", "checked"]
+    df["Paid"] = df["Paid"].apply(_check_paid)
+
+# Cari kolum produk
+PRODUK_COL = get_produk_col(df)
 
 # Load data dari sheet Payments untuk dapatkan Lot
 payments_df = load_sheet_safe(conn, "Payments", ttl=0, spreadsheet_url=SHEET_URL)
@@ -58,7 +74,7 @@ if payments_df is None:
     payments_df = pd.DataFrame()
 
 # ============================================================
-# FUNGSI CARI LOT (Berdasarkan logik asal yang berjaya)
+# FUNGSI CARI LOT
 # ============================================================
 def clean_plate(p):
     return "".join(e for e in str(p) if e.isalnum()).upper()
@@ -66,16 +82,13 @@ def clean_plate(p):
 def get_lot_info(plate):
     if payments_df.empty: return "-", "-", "-", "-"
     
-    # Cari padanan plate
     payments_df["_plate"] = payments_df["Plate Number"].apply(clean_plate)
     match = payments_df[payments_df["_plate"] == clean_plate(plate)]
     
     if match.empty: return "-", "-", "-", "-"
     
-    # Ambil baris terakhir
     row = match.iloc[-1]
     
-    # Fungsi bantuan cari nama kolum
     def cari(kata_kunci):
         for col in payments_df.columns:
             if kata_kunci.lower() in str(col).lower():
@@ -87,7 +100,6 @@ def get_lot_info(plate):
     ft = cari("food truck")
     arts = cari("arts")
     
-    # Buang 'nan'
     def bersih(val):
         return "-" if val.lower() in ["nan", "none", ""] else val
 
@@ -134,25 +146,25 @@ if search:
     ]
 
 # ============================================================
-# PAPARAN JADUAL (10 KOLUM SAHAJA)
+# PAPARAN JADUAL
 # ============================================================
 if not filtered_df.empty:
-    
-    # Sediakan list kosong
     data_paparan = []
     
-    # Loop setiap baris
     for index, row in filtered_df.iterrows():
         plate = row[COL_PLATE]
-        
-        # Ambil Lot guna fungsi get_lot_info
         p_lot, f_lot, ft_lot, a_lot = get_lot_info(plate)
+        
+        # Ambil produk
+        produk_val = str(row.get(PRODUK_COL, "")) if PRODUK_COL else ""
+        if produk_val.lower() in ["nan", "none"]: produk_val = "-"
         
         data_paparan.append({
             "Plate No": plate,
             "No Telefon": format_phone(row.get(COL_PHONE)),
             "Nama": row.get(COL_NAME),
             "Kategori": row.get(COL_TYPE),
+            "Produk Dijual": produk_val,
             "Parking Lot": p_lot,
             "F&B Lot": f_lot,
             "Food Truck Lot": ft_lot,
@@ -161,11 +173,20 @@ if not filtered_df.empty:
             "Paid": "✅ Yes" if row.get("Paid") else "❌ No"
         })
         
-    # Tukar ke DataFrame
     display_df = pd.DataFrame(data_paparan)
     
-    # Papar
-    st.dataframe(display_df, hide_index=True, use_container_width=True)
+    # Papar jadual
+    st.dataframe(
+        display_df, 
+        hide_index=True, 
+        use_container_width=True,
+        column_config={
+            "Produk Dijual": st.column_config.TextColumn("Produk Dijual", width="large")
+        }
+    )
+    
+    # Papar Jumlah Keseluruhan
+    st.markdown(f"**Jumlah Keseluruhan: {len(display_df)} Vendor**")
     
     # --- DOWNLOAD ---
     st.markdown("---")
