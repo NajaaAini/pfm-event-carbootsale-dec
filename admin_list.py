@@ -3,6 +3,7 @@ import pandas as pd
 from streamlit_gsheets import GSheetsConnection
 from style import apply_style
 from components import page_header, load_sheet_safe, get_active_event
+import datetime # Tambah import untuk tarikh
 
 st.set_page_config(page_title="Admin - Senarai Vendor", layout="wide")
 apply_style()
@@ -16,6 +17,11 @@ COL_PHONE = "Nombor Telefon/Phone Number"
 COL_TYPE = "Kategori Produk/Product Category"
 COL_CAT = "F&B CATEGORY"
 COL_PLATE = "Plate Number"
+
+# --- Kolum untuk Lot Number (Pastikan nama ini sama dengan header dalam Google Sheet anda) ---
+COL_LOT_CAR = "Pilih parking lot"
+COL_LOT_FNB = "Pilih F&B Lot"
+COL_LOT_ARTS = "Pilih Arts/Crafts & Others Lot"
 
 # --- Ambil event aktif ---
 if "active_event" in st.session_state:
@@ -48,10 +54,19 @@ if "Paid" not in df.columns:
 else:
     df["Paid"] = df["Paid"].fillna(False).astype(bool)
 
-# --- TAMBAHAN: Nombor Slot ikut susunan (index asal + 1) ---
-df = df.reset_index(drop=True)
-df.insert(0, "No. Slot", df.index + 1)
-# -----------------------------------------------
+# --- TAMBAHAN: Gabungkan Lot Number ---
+def get_lot_number(row):
+    # Ambil nilai dari kolum lot masing-masing, jika kosong buat ignore
+    val_car = str(row.get(COL_LOT_CAR, "")).strip() if pd.notna(row.get(COL_LOT_CAR)) else ""
+    val_fnb = str(row.get(COL_LOT_FNB, "")).strip() if pd.notna(row.get(COL_LOT_FNB)) else ""
+    val_arts = str(row.get(COL_LOT_ARTS, "")).strip() if pd.notna(row.get(COL_LOT_ARTS)) else ""
+    
+    # Kumpulkan lot yang ada (buang string 'nan' atau 'None')
+    lots = [v for v in [val_car, val_fnb, val_arts] if v.lower() not in ['', 'nan', 'none']]
+    return lots[0] if lots else "-"
+
+df["Lot No."] = df.apply(get_lot_number, axis=1)
+# ------------------------------------------
 
 st.title("📋 Senarai Penuh Vendor")
 st.caption("Cari, tapis, dan muat turun senarai vendor.")
@@ -90,25 +105,29 @@ if search:
         filtered_df[COL_PLATE].astype(str).str.lower().str.contains(search, na=False)
     ]
 
-# Paparan
+# Paparan (Tukar 'No. Slot' kepada 'Lot No.')
 display_df = filtered_df[
-    ["No. Slot", COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, "Status", "Paid"]
+    ["Lot No.", COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, "Status", "Paid"]
 ].copy()
 display_df["Paid"] = display_df["Paid"].map({True: "✅ Yes", False: "❌ No"})
-display_df.columns = ["No. Slot", "Plate", "Nama", "Telefon", "Kategori", "Sub-Kat", "Status", "Paid"]
+display_df.columns = ["Lot No.", "Plate", "Nama", "Telefon", "Kategori", "Sub-Kat", "Status", "Paid"]
 
 st.dataframe(display_df, hide_index=True, use_container_width=True)
 st.caption(f"Jumlah dipaparkan: **{len(display_df)}** vendor")
 
-# Download (hasil yang telah ditapis)
+# Download (hasil yang telah ditapis + Tarikh pada nama fail)
 import io
 buffer = io.BytesIO()
 with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
     display_df.to_excel(writer, index=False, sheet_name="Vendors")
 
+# Dapatkan tarikh hari ini (Format: DD-MM-YYYY)
+today_date = datetime.date.today().strftime("%d-%m-%Y")
+
 st.download_button(
     label="📥 Muat Turun Excel",
     data=buffer.getvalue(),
-    file_name=f"senarai_vendor_{event_name}.xlsx",
+    # Nama fail ditambah tarikh
+    file_name=f"senarai_vendor_{event_name}_{today_date}.xlsx", 
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
