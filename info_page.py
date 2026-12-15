@@ -43,7 +43,7 @@ MONTHS_MS = [
 FALLBACK_OPEN_DATES = {1: "2026-11-23", 2: "2026-11-26"}
 
 # --- TAMBAHAN: event yang butangnya aktif ---
-ACTIVE_EVENT_KEYS = {"event_1", "event_2"}
+ACTIVE_EVENT_KEYS = {"event_2"}  # event_1 dah habis, event_2 je aktif
 # --------------------------------------------
 
 STATUS_BADGES = {
@@ -74,7 +74,7 @@ def build_events():
 
         # --- Jika event aktif, paksa status 'open' (Hijau) ---
         active = key in ACTIVE_EVENT_KEYS
-        
+
         if active:
             status, note = "open", "Pendaftaran kini dibuka"
         else:
@@ -240,27 +240,27 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 
 if events_list:
     for idx, ev in enumerate(events_list):
-        
+
         card_style = "padding: 1.5rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem;"
-        
+
         # --- LOGIK BACKGROUND IKUT EVENT ---
         bg_image_base64 = ""
-        
+
         if ev["key"] == "event_1":
             img_path = Path("assets/cbssh.jpeg")
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
         elif ev["key"] == "event_2":
-            img_path = Path("assets/xmas.png") # Fail gambar Xmas
+            img_path = Path("assets/xmas.png")  # Fail gambar Xmas
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
-                
+
         # Jika event aktif dan ada gambar, pasang background
         if ev["active"] and bg_image_base64:
             card_style = f"""
-                padding: 1.5rem; 
-                border-radius: 12px; 
-                border: 1.5px solid #D97706; 
+                padding: 1.5rem;
+                border-radius: 12px;
+                border: 1.5px solid #D97706;
                 margin-bottom: 0.5rem;
                 background-image: linear-gradient(rgba(255, 252, 247, 0.88), rgba(255, 252, 247, 0.88)), url('data:image/jpeg;base64,{bg_image_base64}');
                 background-size: cover;
@@ -270,9 +270,37 @@ if events_list:
             card_style += " background-color: #FFFCF7;"
         # -----------------------------------
 
+        # --- Overlay "EVENT SELESAI" untuk event_1 yang dah habis ---
+        overlay_html = ""
+        if ev["key"] == "event_1" and not ev["active"]:
+            overlay_html = """
+            <div style="
+                position: absolute;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(127, 29, 29, 0.55);
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                z-index: 10;
+            ">
+                <div style="
+                    font-size: 2.5rem;
+                    font-weight: 900;
+                    color: #fff;
+                    letter-spacing: 0.08em;
+                    text-shadow: 3px 3px 8px rgba(0,0,0,0.6);
+                    transform: rotate(-8deg);
+                ">EVENT SELESAI</div>
+            </div>
+            """
+        # -----------------------------------------------------------
+
         with st.container(border=True):
             st.markdown(f"""
-            <div style="{card_style}">
+            <div style="position: relative; {card_style}">
+                {overlay_html}
                 <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px;">
                     { '🟢 Pendaftaran dibuka' if ev['status'] == 'open' else ('🟡 Akan datang' if ev['status'] == 'soon' else '⚪ Acara selesai') }
                 </div>
@@ -295,12 +323,12 @@ if events_list:
             ):
                 st.query_params.clear()
                 st.query_params["event"] = ev["key"]
-                
+
                 # Simpan dalam session_state supaya tak hilang masa switch_page
                 st.session_state["selected_event"] = ev["key"]
-                
+
                 st.switch_page("event_detail.py")
-        
+
         st.write("")
 
 
