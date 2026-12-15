@@ -90,7 +90,6 @@ def build_events():
             if not active and status == "open":
                 status, note = "soon", "Maklumat akan diumumkan"
 
-        # Untuk event_1 yang tak aktif, paksa status closed
         if key == "event_1" and not active:
             status, note = "closed", "Pendaftaran telah ditutup"
 
@@ -242,10 +241,7 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 if events_list:
     for idx, ev in enumerate(events_list):
 
-        card_style = (
-            "padding: 1.2rem; border-radius: 12px; border: 1.5px solid #E8DCC7; "
-            "margin-bottom: 0.5rem; position: relative;"
-        )
+        card_style = "padding: 1.2rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem;"
 
         # --- LOGIK BACKGROUND IKUT EVENT ---
         bg_image_base64 = ""
@@ -267,7 +263,6 @@ if events_list:
                 border-radius: 12px;
                 border: 1.5px solid {border_col};
                 margin-bottom: 0.5rem;
-                position: relative;
                 background-image: linear-gradient(rgba(255, 252, 247, 0.88), rgba(255, 252, 247, 0.88)), url('data:image/jpeg;base64,{bg_image_base64}');
                 background-size: cover;
                 background-position: center 2%;
@@ -276,42 +271,52 @@ if events_list:
             card_style += " background-color: #FFFCF7;"
         # -----------------------------------
 
-        # --- Tulisan "EVENT SELESAI" guna <span> (bukan div) ---
-        selesai_tag = ""
-        if ev["key"] == "event_1" and not ev["active"]:
-            selesai_tag = (
-                "<span style='display:block; font-size:1.6rem; font-weight:900; "
-                "color:#991b1b; text-align:center; letter-spacing:0.06em; "
-                "margin:0 0 0.5rem 0; text-shadow:1px 1px 3px rgba(255,255,255,0.9);'>"
-                "EVENT SELESAI</span>"
-            )
-        # -------------------------------------------------------
+        # --- Status badge ---
+        if ev["status"] == "open":
+            badge = "🟢 Pendaftaran dibuka"
+        elif ev["status"] == "soon":
+            badge = "🟡 Akan datang"
+        else:
+            badge = "⚪ Acara selesai"
 
-        # --- Label butang ikut status ---
+        # --- Note bawah ---
+        note_bawah = (
+            "Klik butang untuk pendaftaran dan semak kelayakan."
+            if ev["active"]
+            else ("Acara ini telah selesai." if ev["key"] == "event_1" else "Maklumat pendaftaran akan diumumkan.")
+        )
+
+        # --- Label butang ---
         if ev["active"]:
             btn_label = "Daftar dan Semak Status"
         elif ev["key"] == "event_1":
             btn_label = "🚫 Event Selesai"
         else:
             btn_label = "🔒 Akan datang"
-        # --------------------------------
+
+        # --- Gabung semua dalam SATU <span> flat (tiada nested span, tiada div) ---
+        title_tag = (
+            f"<span style='display:block; font-size:1.6rem; font-weight:900; color:#991b1b; "
+            f"text-align:center; letter-spacing:0.06em; margin:0 0 0.5rem 0; "
+            f"text-shadow:1px 1px 3px rgba(255,255,255,0.9);'>EVENT SELESAI</span><br>"
+            if ev["key"] == "event_1" and not ev["active"]
+            else ""
+        )
+
+        card_html = (
+            f"<span style='display:block; {card_style}'>"
+            f"{title_tag}"
+            f"<span style='display:block; font-size:11px; font-weight:700; margin-bottom:6px;'>{badge}</span><br>"
+            f"<span style='display:block; font-size:16px; font-weight:700; color:#292524; margin-bottom:6px;'>{ev['name']}</span><br>"
+            f"<span style='display:block; font-size:13px; color:#78716c; margin-bottom:2px;'>📅 Tarikh acara</span><br>"
+            f"<span style='display:block; font-size:13px; font-weight:700; color:#292524; margin-bottom:6px;'>{ev['date_text']}</span><br>"
+            f"<span style='display:block; font-size:13px; color:#b45309; font-weight:600; margin-bottom:8px;'>{ev['note']}</span><br>"
+            f"<span style='display:block; font-size:12px; color:#57534e; margin-bottom:4px;'>{note_bawah}</span>"
+            f"</span>"
+        )
 
         with st.container(border=True):
-            st.markdown(f"""
-            <span style="display:block; {card_style}">
-                {selesai_tag}
-                <span style="display:block; font-size: 11px; font-weight: 700; margin-bottom: 6px;">
-                    { '🟢 Pendaftaran dibuka' if ev['status'] == 'open' else ('🟡 Akan datang' if ev['status'] == 'soon' else '⚪ Acara selesai') }
-                </span>
-                <span style="display:block; font-size: 16px; font-weight: 700; color: #292524; margin-bottom: 6px;">{ev['name']}</span>
-                <span style="display:block; font-size: 13px; color: #78716c; margin-bottom: 2px;">📅 Tarikh acara</span>
-                <span style="display:block; font-size: 13px; font-weight: 700; color: #292524; margin-bottom: 6px;">{ev['date_text']}</span>
-                <span style="display:block; font-size: 13px; color: #b45309; font-weight: 600; margin-bottom: 8px;">{ev['note']}</span>
-                <span style="display:block; font-size: 12px; color: #57534e; margin-bottom: 4px;">
-                    { 'Klik butang untuk pendaftaran dan semak kelayakan.' if ev['active'] else ('Acara ini telah selesai.' if ev['key'] == 'event_1' else 'Maklumat pendaftaran akan diumumkan.') }
-                </span>
-            </span>
-            """, unsafe_allow_html=True)
+            st.markdown(card_html, unsafe_allow_html=True)
 
             if st.button(
                 btn_label,
@@ -322,10 +327,7 @@ if events_list:
             ):
                 st.query_params.clear()
                 st.query_params["event"] = ev["key"]
-
-                # Simpan dalam session_state supaya tak hilang masa switch_page
                 st.session_state["selected_event"] = ev["key"]
-
                 st.switch_page("event_detail.py")
 
         st.write("")
