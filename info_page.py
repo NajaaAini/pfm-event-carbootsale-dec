@@ -122,6 +122,15 @@ h3 { font-size: 16px !important; color: #78350F !important; font-weight: 700 !im
 p { font-size: 13px; color: #57534e; }
 
 @media (max-width: 768px) { .block-container { padding-left: 0.8rem; padding-right: 0.8rem; } }
+
+/* CSS untuk background card event tanpa div */
+.event-card-bg {
+    background-size: cover;
+    background-position: center 2%;
+    border-radius: 12px;
+    padding: 1.2rem;
+    margin-bottom: 0.5rem;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -224,6 +233,15 @@ with st.container(border=True):
 # 8. SENARAI ACARA (DAFTAR DAN SEMAK STATUS)
 # ==========================================
 
+import base64
+
+def get_base64_image(image_path):
+    try:
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode()
+    except Exception:
+        return ""
+
 st.divider()
 st.markdown('<div id="senarai-acara"></div>', unsafe_allow_html=True)
 st.subheader("🗓️ Senarai Acara (Daftar & Semak Status)", anchor=False)
@@ -232,50 +250,75 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 if events_list:
     for idx, ev in enumerate(events_list):
 
+        bg_image_base64 = ""
+
+        if ev["key"] == "event_1":
+            img_path = Path("assets/cbssh.jpeg")
+            if img_path.exists():
+                bg_image_base64 = get_base64_image(img_path)
+        elif ev["key"] == "event_2":
+            img_path = Path("assets/xmas.png")  # Fail gambar Xmas
+            if img_path.exists():
+                bg_image_base64 = get_base64_image(img_path)
+
+        # Bentuk CSS background untuk card
+        if bg_image_base64 and (ev["active"] or ev["key"] == "event_1"):
+            border_col = "#D97706" if ev["active"] else "#E8DCC7"
+            bg_css = (
+                f"background-image: linear-gradient(rgba(255,252,247,0.88), rgba(255,252,247,0.88)), "
+                f"url('data:image/jpeg;base64,{bg_image_base64}');"
+            )
+        else:
+            bg_css = "background-color: #FFFCF7;"
+
+        # Status badge
+        if ev["status"] == "open":
+            badge = "🟢 Pendaftaran dibuka"
+        elif ev["status"] == "soon":
+            badge = "🟡 Akan datang"
+        else:
+            badge = "⚪ Acara selesai"
+
+        # Note bawah
+        if ev["active"]:
+            note_bawah = "Klik butang untuk pendaftaran dan semak kelayakan."
+        elif ev["key"] == "event_1":
+            note_bawah = "Acara ini telah selesai."
+        else:
+            note_bawah = "Maklumat pendaftaran akan diumumkan."
+
+        # Label butang
+        if ev["active"]:
+            btn_label = "Daftar dan Semak Status"
+        elif ev["key"] == "event_1":
+            btn_label = "🚫 Event Selesai"
+        else:
+            btn_label = "🔒 Akan datang"
+
+        # Tulisan EVENT SELESAI untuk event_1
+        selesai_tag = (
+            "<p style='font-size:1.6rem; font-weight:900; color:#991b1b; text-align:center; "
+            "letter-spacing:0.06em; margin:0 0 0.5rem 0;'>EVENT SELESAI</p>"
+            if ev["key"] == "event_1" and not ev["active"]
+            else ""
+        )
+
+        # Satu blok HTML flat (TIADA nested span/div)
+        card_html = (
+            f"<div style='padding:1.2rem; border-radius:12px; border:1.5px solid {border_col}; "
+            f"margin-bottom:0.5rem; {bg_css} background-size:cover; background-position:center 2%;'>"
+            f"{selesai_tag}"
+            f"<p style='font-size:11px; font-weight:700; margin:0 0 6px 0;'>{badge}</p>"
+            f"<p style='font-size:16px; font-weight:700; color:#292524; margin:0 0 6px 0;'>{ev['name']}</p>"
+            f"<p style='font-size:13px; color:#78716c; margin:0 0 2px 0;'>📅 Tarikh acara</p>"
+            f"<p style='font-size:13px; font-weight:700; color:#292524; margin:0 0 6px 0;'>{ev['date_text']}</p>"
+            f"<p style='font-size:13px; color:#b45309; font-weight:600; margin:0 0 8px 0;'>{ev['note']}</p>"
+            f"<p style='font-size:12px; color:#57534e; margin:0;'>{note_bawah}</p>"
+            f"</div>"
+        )
+
         with st.container(border=True):
-
-            # --- Gambar poster (Streamlit native, tiada div/span) ---
-            if ev["key"] == "event_1":
-                img_path = Path("assets/cbssh.jpeg")
-                if img_path.exists():
-                    st.image(str(img_path), use_container_width=True)
-            elif ev["key"] == "event_2":
-                img_path = Path("assets/xmas.png")
-                if img_path.exists():
-                    st.image(str(img_path), use_container_width=True)
-
-            # --- Tulisan besar untuk event_1 ---
-            if ev["key"] == "event_1" and not ev["active"]:
-                st.error("🚫 EVENT SELESAI")
-
-            # --- Status badge ---
-            if ev["status"] == "open":
-                st.success("🟢 Pendaftaran dibuka")
-            elif ev["status"] == "soon":
-                st.warning("🟡 Akan datang")
-            else:
-                st.info("⚪ Acara selesai")
-
-            # --- Info acara (Markdown asal, saiz kecil) ---
-            st.markdown(f"**{ev['name']}**")
-            st.caption("📅 Tarikh acara")
-            st.markdown(f"**{ev['date_text']}**")
-            st.markdown(f"**{ev['note']}**")
-
-            if ev["active"]:
-                st.caption("Klik butang untuk pendaftaran dan semak kelayakan.")
-            elif ev["key"] == "event_1":
-                st.caption("Acara ini telah selesai.")
-            else:
-                st.caption("Maklumat pendaftaran akan diumumkan.")
-
-            # --- Button ---
-            if ev["active"]:
-                btn_label = "Daftar dan Semak Status"
-            elif ev["key"] == "event_1":
-                btn_label = "🚫 Event Selesai"
-            else:
-                btn_label = "🔒 Akan datang"
+            st.markdown(card_html, unsafe_allow_html=True)
 
             if st.button(
                 btn_label,
