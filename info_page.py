@@ -241,7 +241,7 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 if events_list:
     for idx, ev in enumerate(events_list):
 
-        card_style = "padding: 1.5rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem;"
+        card_style = "padding: 1.5rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem; position: relative;"
 
         # --- LOGIK BACKGROUND IKUT EVENT ---
         bg_image_base64 = ""
@@ -255,13 +255,15 @@ if events_list:
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
 
-        # Jika event aktif dan ada gambar, pasang background
-        if ev["active"] and bg_image_base64:
+        # Jika event aktif ATAU event_1 (nak kekalkan gambar belakang), pasang background
+        if bg_image_base64 and (ev["active"] or ev["key"] == "event_1"):
+            border_col = "#D97706" if ev["active"] else "#E8DCC7"
             card_style = f"""
                 padding: 1.5rem;
                 border-radius: 12px;
-                border: 1.5px solid #D97706;
+                border: 1.5px solid {border_col};
                 margin-bottom: 0.5rem;
+                position: relative;
                 background-image: linear-gradient(rgba(255, 252, 247, 0.88), rgba(255, 252, 247, 0.88)), url('data:image/jpeg;base64,{bg_image_base64}');
                 background-size: cover;
                 background-position: center 2%;
@@ -270,9 +272,20 @@ if events_list:
             card_style += " background-color: #FFFCF7;"
         # -----------------------------------
 
+        # --- Tulisan "EVENT SELESAI" guna <p> (bukan div baru) ---
+        selesai_tag = ""
+        if ev["key"] == "event_1" and not ev["active"]:
+            selesai_tag = (
+                "<p style='font-size: 2rem; font-weight: 900; color: #991b1b; "
+                "text-align: center; letter-spacing: 0.08em; margin: 0 0 0.8rem 0; "
+                "text-shadow: 1px 1px 3px rgba(255,255,255,0.8);'>EVENT SELESAI</p>"
+            )
+        # ---------------------------------------------------------
+
         with st.container(border=True):
             st.markdown(f"""
             <div style="{card_style}">
+                {selesai_tag}
                 <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px;">
                     { '🟢 Pendaftaran dibuka' if ev['status'] == 'open' else ('🟡 Akan datang' if ev['status'] == 'soon' else '⚪ Acara selesai') }
                 </div>
