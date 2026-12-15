@@ -43,7 +43,7 @@ MONTHS_MS = [
 FALLBACK_OPEN_DATES = {1: "2026-11-23", 2: "2026-11-26"}
 
 # --- TAMBAHAN: event yang butangnya aktif ---
-ACTIVE_EVENT_KEYS = {"event_2"}  # event_1 dah habis, event_2 je aktif
+ACTIVE_EVENT_KEYS = {"event_2"}
 # --------------------------------------------
 
 STATUS_BADGES = {
@@ -270,37 +270,9 @@ if events_list:
             card_style += " background-color: #FFFCF7;"
         # -----------------------------------
 
-        # --- Overlay "EVENT SELESAI" untuk event_1 yang dah habis ---
-        overlay_html = ""
-        if ev["key"] == "event_1" and not ev["active"]:
-            overlay_html = """
-            <div style="
-                position: absolute;
-                top: 0; left: 0; right: 0; bottom: 0;
-                background: rgba(127, 29, 29, 0.55);
-                border-radius: 12px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                pointer-events: none;
-                z-index: 10;
-            ">
-                <div style="
-                    font-size: 2.5rem;
-                    font-weight: 900;
-                    color: #fff;
-                    letter-spacing: 0.08em;
-                    text-shadow: 3px 3px 8px rgba(0,0,0,0.6);
-                    transform: rotate(-8deg);
-                ">EVENT SELESAI</div>
-            </div>
-            """
-        # -----------------------------------------------------------
-
         with st.container(border=True):
             st.markdown(f"""
-            <div style="position: relative; {card_style}">
-                {overlay_html}
+            <div style="{card_style}">
                 <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px;">
                     { '🟢 Pendaftaran dibuka' if ev['status'] == 'open' else ('🟡 Akan datang' if ev['status'] == 'soon' else '⚪ Acara selesai') }
                 </div>
