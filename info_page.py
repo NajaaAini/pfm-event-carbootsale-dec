@@ -251,7 +251,7 @@ if events_list:
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
         elif ev["key"] == "event_2":
-            img_path = Path("assets/headerpfm.jpeg") # Fail gambar Xmas
+            img_path = Path("assets/xmas.png") # Fail gambar Xmas
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
                 
