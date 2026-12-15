@@ -90,6 +90,10 @@ def build_events():
             if not active and status == "open":
                 status, note = "soon", "Maklumat akan diumumkan"
 
+        # Untuk event_1 yang tak aktif, paksa status closed
+        if key == "event_1" and not active:
+            status, note = "closed", "Pendaftaran telah ditutup"
+
         events.append({
             "key": key,
             "active": active,
@@ -126,6 +130,7 @@ p { font-size: 13px; color: #57534e; }
 # ==========================================
 # 4. TOP NAVIGATION BAR (MENU PANTAS)
 # ==========================================
+
 
 nav_col1, nav_col2, nav_col3 = st.columns(3)
 with nav_col1:
@@ -220,6 +225,15 @@ with st.container(border=True):
 # 8. SENARAI ACARA (DAFTAR DAN SEMAK STATUS)
 # ==========================================
 
+import base64
+
+def get_base64_image(image_path):
+    try:
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode()
+    except Exception:
+        return ""
+
 st.divider()
 st.markdown('<div id="senarai-acara"></div>', unsafe_allow_html=True)
 st.subheader("🗓️ Senarai Acara (Daftar & Semak Status)", anchor=False)
@@ -228,42 +242,79 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 if events_list:
     for idx, ev in enumerate(events_list):
 
-        with st.container(border=True):
+        card_style = (
+            "padding: 1.2rem; border-radius: 12px; border: 1.5px solid #E8DCC7; "
+            "margin-bottom: 0.5rem; position: relative;"
+        )
 
-            # --- Tulisan EVENT SELESAI untuk event_1 ---
-            if ev["key"] == "event_1" and not ev["active"]:
-                st.markdown("### 🚫 EVENT SELESAI")
+        # --- LOGIK BACKGROUND IKUT EVENT ---
+        bg_image_base64 = ""
 
-            # --- Gambar background ikut event ---
-            if ev["key"] == "event_1":
-                img_path = Path("assets/cbssh.jpeg")
-                if img_path.exists():
-                    st.image(str(img_path), use_container_width=True)
-            elif ev["key"] == "event_2":
-                img_path = Path("assets/xmas.png")
-                if img_path.exists():
-                    st.image(str(img_path), use_container_width=True)
+        if ev["key"] == "event_1":
+            img_path = Path("assets/cbssh.jpeg")
+            if img_path.exists():
+                bg_image_base64 = get_base64_image(img_path)
+        elif ev["key"] == "event_2":
+            img_path = Path("assets/xmas.png")  # Fail gambar Xmas
+            if img_path.exists():
+                bg_image_base64 = get_base64_image(img_path)
 
-            # --- Info acara (tanpa div) ---
-            if ev["status"] == "open":
-                st.success("🟢 Pendaftaran dibuka")
-            elif ev["status"] == "soon":
-                st.warning("🟡 Akan datang")
-            else:
-                st.info("⚪ Acara selesai")
+        # Kekalkan background untuk event_1 & event aktif
+        if bg_image_base64 and (ev["active"] or ev["key"] == "event_1"):
+            border_col = "#D97706" if ev["active"] else "#E8DCC7"
+            card_style = f"""
+                padding: 1.2rem;
+                border-radius: 12px;
+                border: 1.5px solid {border_col};
+                margin-bottom: 0.5rem;
+                position: relative;
+                background-image: linear-gradient(rgba(255, 252, 247, 0.88), rgba(255, 252, 247, 0.88)), url('data:image/jpeg;base64,{bg_image_base64}');
+                background-size: cover;
+                background-position: center 2%;
+            """
+        else:
+            card_style += " background-color: #FFFCF7;"
+        # -----------------------------------
 
-            st.markdown(f"**{ev['name']}**")
-            st.caption("📅 Tarikh acara")
-            st.markdown(f"**{ev['date_text']}**")
-            st.markdown(f"**{ev['note']}**")
-            st.caption(
-                "Klik butang untuk pendaftaran dan semak kelayakan."
-                if ev["active"]
-                else "Maklumat pendaftaran akan diumumkan."
+        # --- Tulisan "EVENT SELESAI" guna <span> (bukan div) ---
+        selesai_tag = ""
+        if ev["key"] == "event_1" and not ev["active"]:
+            selesai_tag = (
+                "<span style='display:block; font-size:1.6rem; font-weight:900; "
+                "color:#991b1b; text-align:center; letter-spacing:0.06em; "
+                "margin:0 0 0.5rem 0; text-shadow:1px 1px 3px rgba(255,255,255,0.9);'>"
+                "EVENT SELESAI</span>"
             )
+        # -------------------------------------------------------
+
+        # --- Label butang ikut status ---
+        if ev["active"]:
+            btn_label = "Daftar dan Semak Status"
+        elif ev["key"] == "event_1":
+            btn_label = "🚫 Event Selesai"
+        else:
+            btn_label = "🔒 Akan datang"
+        # --------------------------------
+
+        with st.container(border=True):
+            st.markdown(f"""
+            <span style="display:block; {card_style}">
+                {selesai_tag}
+                <span style="display:block; font-size: 11px; font-weight: 700; margin-bottom: 6px;">
+                    { '🟢 Pendaftaran dibuka' if ev['status'] == 'open' else ('🟡 Akan datang' if ev['status'] == 'soon' else '⚪ Acara selesai') }
+                </span>
+                <span style="display:block; font-size: 16px; font-weight: 700; color: #292524; margin-bottom: 6px;">{ev['name']}</span>
+                <span style="display:block; font-size: 13px; color: #78716c; margin-bottom: 2px;">📅 Tarikh acara</span>
+                <span style="display:block; font-size: 13px; font-weight: 700; color: #292524; margin-bottom: 6px;">{ev['date_text']}</span>
+                <span style="display:block; font-size: 13px; color: #b45309; font-weight: 600; margin-bottom: 8px;">{ev['note']}</span>
+                <span style="display:block; font-size: 12px; color: #57534e; margin-bottom: 4px;">
+                    { 'Klik butang untuk pendaftaran dan semak kelayakan.' if ev['active'] else ('Acara ini telah selesai.' if ev['key'] == 'event_1' else 'Maklumat pendaftaran akan diumumkan.') }
+                </span>
+            </span>
+            """, unsafe_allow_html=True)
 
             if st.button(
-                "Daftar dan Semak Status" if ev["active"] else "🔒 Akan datang",
+                btn_label,
                 key=f"btn_info_{ev['key']}",
                 disabled=not ev["active"],
                 use_container_width=True,
@@ -271,7 +322,10 @@ if events_list:
             ):
                 st.query_params.clear()
                 st.query_params["event"] = ev["key"]
+
+                # Simpan dalam session_state supaya tak hilang masa switch_page
                 st.session_state["selected_event"] = ev["key"]
+
                 st.switch_page("event_detail.py")
 
         st.write("")
