@@ -206,7 +206,7 @@ st.caption("Sila baca peraturan dan syarat kami sebelum membuat pendaftaran.")
 with st.container(border=True):
     st.markdown("**Peraturan & Syarat Vendor PFM**")
     st.caption("Muat turun dokumen syarat vendor untuk rujukan anda sebelum mendaftar.")
-    pdf_path = Path("assets/rules.pdf")
+    pdf_path = Path(__file__).parent / "assets" / "rules.pdf"
     if pdf_path.exists():
         st.download_button(
             label="📥 Muat turun terma & syarat",
@@ -241,33 +241,37 @@ st.caption("Pilih acara untuk melihat maklumat lanjut, countdown dan semak statu
 if events_list:
     for idx, ev in enumerate(events_list):
         
-        card_style = "padding: 1.5rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem;"
+        card_style = "padding: 1.5rem; border-radius: 12px; border: 1.5px solid #E8DCC7; margin-bottom: 0.5rem; background-color: #FFFCF7;"
         
         # --- LOGIK BACKGROUND IKUT EVENT ---
         bg_image_base64 = ""
-        
+        bg_mime = "image/jpeg"
+        base_dir = Path(__file__).parent
+
         if ev["key"] == "event_1":
-            img_path = Path("assets/cbssh.jpeg")
+            img_path = base_dir / "assets" / "cbssh.png"
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
+                bg_mime = "image/jpeg"
         elif ev["key"] == "event_2":
-            img_path = Path("assets/xmas.png") # Fail gambar Xmas
+            img_path = base_dir / "assets" / "xmas.png"
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
+                bg_mime = "image/png"
                 
-        # Jika event aktif dan ada gambar, pasang background
-        if ev["active"] and bg_image_base64:
+        # Pasang background jika ada gambar (tak kira active atau closed)
+        if bg_image_base64:
+            border_color = "#D97706" if ev["active"] else "#E8DCC7"
+            overlay_alpha = "0.88" if ev["active"] else "0.92"
             card_style = f"""
                 padding: 1.5rem; 
                 border-radius: 12px; 
-                border: 1.5px solid #D97706; 
+                border: 1.5px solid {border_color}; 
                 margin-bottom: 0.5rem;
-                background-image: linear-gradient(rgba(255, 252, 247, 0.88), rgba(255, 252, 247, 0.88)), url('data:image/jpeg;base64,{bg_image_base64}');
+                background-image: linear-gradient(rgba(255, 252, 247, {overlay_alpha}), rgba(255, 252, 247, {overlay_alpha})), url('data:{bg_mime};base64,{bg_image_base64}');
                 background-size: cover;
                 background-position: center 2%;
             """
-        else:
-            card_style += " background-color: #FFFCF7;"
         # -----------------------------------
 
         with st.container(border=True):
