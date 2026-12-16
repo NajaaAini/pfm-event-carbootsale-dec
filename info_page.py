@@ -43,7 +43,7 @@ MONTHS_MS = [
 FALLBACK_OPEN_DATES = {1: "2026-11-23", 2: "2026-11-26"}
 
 # --- TAMBAHAN: event yang butangnya aktif ---
-ACTIVE_EVENT_KEYS = {"event_1", "event_2"}
+ACTIVE_EVENT_KEYS = {"event_2"}
 # --------------------------------------------
 
 STATUS_BADGES = {
@@ -281,13 +281,26 @@ if events_list:
                 <div style="font-size: 14px; font-weight: 700; color: #292524; margin-bottom: 8px;">{ev['date_text']}</div>
                 <div style="font-size: 14px; color: #b45309; font-weight: 600; margin-bottom: 10px;">{ev['note']}</div>
                 <div style="font-size: 12px; color: #57534e; margin-bottom: 5px;">
-                    { 'Klik butang untuk pendaftaran dan semak kelayakan.' if ev['active'] else 'Maklumat pendaftaran akan diumumkan.' }
+                    {
+                        'Klik butang untuk pendaftaran dan semak kelayakan.' if ev['active']
+                        else ('Pendaftaran telah ditutup.' if ev['status'] == 'closed'
+                              else 'Maklumat pendaftaran akan diumumkan.')
+                    }
                 </div>
             </div>
             """, unsafe_allow_html=True)
 
+            # --- LABEL BUTANG IKUT STATUS ---
+            if ev["active"]:
+                btn_label = "Daftar dan Semak Status"
+            elif ev["status"] == "closed":
+                btn_label = "🔒 Ditutup"
+            else:
+                btn_label = "🔒 Akan datang"
+            # --------------------------------
+
             if st.button(
-                "Daftar dan Semak Status" if ev["active"] else "🔒 Akan datang",
+                btn_label,
                 key=f"btn_info_{ev['key']}",
                 disabled=not ev["active"],
                 use_container_width=True,
