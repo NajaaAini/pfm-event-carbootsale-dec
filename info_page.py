@@ -249,7 +249,7 @@ if events_list:
         base_dir = Path(__file__).parent
 
         if ev["key"] == "event_1":
-            img_path = base_dir / "assets" / "cbssh.png"
+            img_path = base_dir / "assets" / "cbssh.jpeg"
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
                 bg_mime = "image/jpeg"
