@@ -672,11 +672,11 @@ st.markdown("<h3 style='font-size: 1.6rem;'>💰 Harga Sewa Tapak & Deposit</h3>
 st.caption("Nota: Deposit dipulangkan selepas acara tamat tertakluk kepada peraturan tapak. Kadar sewa tidak termasuk deposit.")
 
 pricing_rows = [
-    {"Kategori Tapak": "Car Boot Sales", "Kadar Sewa": format_rm(ev_data.get("price_car_boot", 160)), "Deposit": format_rm(0)},
-    {"Kategori Tapak": "F&B", "Kadar Sewa": format_rm(ev_data.get("price_fb", 400)), "Deposit": format_rm(ev_data.get("deposit_fb", 100))},
+    {"Kategori Tapak": "Car Boot Sales", "Kadar Sewa": format_rm(ev_data.get("price_car_boot", 180)), "Deposit": format_rm(0)},
+    {"Kategori Tapak": "F&B", "Kadar Sewa": format_rm(ev_data.get("price_fb", 450)), "Deposit": format_rm(ev_data.get("deposit_fb", 100))},
     # 🔴 DIBUANG: Food Truck
     # {"Kategori Tapak": "Food Truck", "Kadar Sewa": format_rm(ev_data.get("price_ft", 400)), "Deposit": format_rm(ev_data.get("deposit_ft", 100))},
-    {"Kategori Tapak": "Arts / Crafts & Lain-lain", "Kadar Sewa": format_rm(ev_data.get("price_others", 200)), "Deposit": format_rm(ev_data.get("deposit_others", 100))},
+    {"Kategori Tapak": "Arts / Crafts & Lain-lain", "Kadar Sewa": format_rm(ev_data.get("price_others", 220)), "Deposit": format_rm(ev_data.get("deposit_others", 50))},
 ]
 st.dataframe(pd.DataFrame(pricing_rows), hide_index=True, use_container_width=True)
 
