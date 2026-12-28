@@ -501,7 +501,7 @@ st.markdown(f"<h1 style='text-align: center; font-size: 2.5rem;'>{event_name}</h
 st.write("") 
 
 col_left, col_right = st.columns([1, 2])
-banner_file = ev_data.get("banner", "assets/xmas.png")
+banner_file = ev_data.get("banner", "assets/cbs-vol.5.png")
 
 with col_left:
     if banner_file and Path(banner_file).exists():
