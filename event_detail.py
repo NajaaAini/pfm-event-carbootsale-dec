@@ -128,8 +128,9 @@ def get_category_price(vendor_type):
             return float(ev_data.get("price_car_boot", 160))
         elif vendor_type == "F&B":
             return float(ev_data.get("price_fb", 400))
-        elif vendor_type == "Food Truck":
-            return float(ev_data.get("price_ft", 400))
+        # 🔴 DIBUANG: Food Truck
+        # elif vendor_type == "Food Truck":
+        #     return float(ev_data.get("price_ft", 400))
         else:
             return float(ev_data.get("price_others", 200))
     except Exception:
@@ -139,8 +140,9 @@ def get_deposit(vendor_type):
     try:
         if vendor_type == "F&B":
             return float(ev_data.get("deposit_fb", 100))
-        elif vendor_type == "Food Truck":
-            return float(ev_data.get("deposit_ft", 100))
+        # 🔴 DIBUANG: Food Truck
+        # elif vendor_type == "Food Truck":
+        #     return float(ev_data.get("deposit_ft", 100))
         elif vendor_type == "Arts/Crafts & Others":
             return float(ev_data.get("deposit_others", 100))
         return 0.0
@@ -226,7 +228,8 @@ def get_vendor_payment_info(payments_df, plate_norm):
         "timestamp": _clean(latest.get("Timestamp", "")),
         "parking_lot": _clean(latest.get("Pilih parking lot", "")),
         "fnb_lot": _clean(latest.get("Pilih F&B Lot", "")),
-        "ft_lot": _clean(latest.get("Pilih Food Truck Lot", "") or latest.get("Pilih F&B Lot", "")),
+        # 🔴 DIBUANG: ft_lot
+        # "ft_lot": _clean(latest.get("Pilih Food Truck Lot", "") or latest.get("Pilih F&B Lot", "")),
         "arts_lot": _clean(latest.get("Pilih Arts/Crafts & Others Lot", "") or latest.get("Pilih Arts & Crafts / Toys Lot", "")),
     }
 
@@ -601,7 +604,8 @@ if submitted and query:
             
             parking_lot = payment_info.get("parking_lot", "")
             fnb_lot = payment_info.get("fnb_lot", "")
-            ft_lot = payment_info.get("ft_lot", "")
+            # 🔴 DIBUANG: ft_lot
+            # ft_lot = payment_info.get("ft_lot", "")
             arts_lot = payment_info.get("arts_lot", "")
 
             products_col_name = find_products_column(df)
@@ -647,7 +651,8 @@ if submitted and query:
                     slot_items = []
                     if parking_lot: slot_items.append(("🅿️ Parking Lot", parking_lot))
                     if fnb_lot: slot_items.append(("🍴 F&B Lot", fnb_lot))
-                    if ft_lot and ft_lot != fnb_lot: slot_items.append(("🚚 Food Truck Lot", ft_lot))
+                    # 🔴 DIBUANG: Food Truck Lot
+                    # if ft_lot and ft_lot != fnb_lot: slot_items.append(("🚚 Food Truck Lot", ft_lot))
                     if arts_lot: slot_items.append(("🎨 Arts/Crafts Lot", arts_lot))
 
                     if not slot_items:
@@ -669,7 +674,8 @@ st.caption("Nota: Deposit dipulangkan selepas acara tamat tertakluk kepada perat
 pricing_rows = [
     {"Kategori Tapak": "Car Boot Sales", "Kadar Sewa": format_rm(ev_data.get("price_car_boot", 160)), "Deposit": format_rm(0)},
     {"Kategori Tapak": "F&B", "Kadar Sewa": format_rm(ev_data.get("price_fb", 400)), "Deposit": format_rm(ev_data.get("deposit_fb", 100))},
-    {"Kategori Tapak": "Food Truck", "Kadar Sewa": format_rm(ev_data.get("price_ft", 400)), "Deposit": format_rm(ev_data.get("deposit_ft", 100))},
+    # 🔴 DIBUANG: Food Truck
+    # {"Kategori Tapak": "Food Truck", "Kadar Sewa": format_rm(ev_data.get("price_ft", 400)), "Deposit": format_rm(ev_data.get("deposit_ft", 100))},
     {"Kategori Tapak": "Arts / Crafts & Lain-lain", "Kadar Sewa": format_rm(ev_data.get("price_others", 200)), "Deposit": format_rm(ev_data.get("deposit_others", 100))},
 ]
 st.dataframe(pd.DataFrame(pricing_rows), hide_index=True, use_container_width=True)
@@ -707,7 +713,8 @@ with st.container(border=True):
         <ul style="color: #57534e; font-size: 0.85rem; line-height: 1.5; margin-bottom: 0;">
             <li><b>Zon A - F (Car Boot Sales):</b> Khas untuk kenderaan peserta berniaga terus dari bonet.</li>
             <li><b>Zon H - I (F&B):</b> Ruang untuk vendor f&b.</li>
-            <li><b>Zon K (Food Truck):</b> Lot parkir khas untuk trak makanan.</li>
+            <!-- 🔴 DIBUANG: Zon K Food Truck -->
+            <!-- <li><b>Zon K (Food Truck):</b> Lot parkir khas untuk trak makanan.</li> -->
             <li><b>Zon J (Arts, Crafts & Retail):</b> Tapak khemah produk kraftangan & pakaian.</li>
         </ul>
     </div>
