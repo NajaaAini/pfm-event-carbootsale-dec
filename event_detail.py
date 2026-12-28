@@ -26,7 +26,12 @@ if event_key not in st.secrets:
 
 ev_data = st.secrets.get(event_key, {})
 
-if not ev_data.get("active", event_key == "event_1"):
+# --- TAMBAHAN: event yang aktif dipaksa buka ---
+ACTIVE_EVENT_KEYS = {"event_3"}
+is_active = event_key in ACTIVE_EVENT_KEYS or ev_data.get("active", event_key == "event_1")
+# ---------------------------------------------
+
+if not is_active:
     st.info("Maklumat acara ini akan diumumkan tidak lama lagi.")
     if st.button("⬅️ Kembali ke Menu Utama"):
         st.session_state.pop("selected_event", None)
