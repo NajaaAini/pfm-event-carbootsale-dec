@@ -44,7 +44,6 @@ FALLBACK_OPEN_DATES = {1: "2026-11-23", 2: "2026-11-26"}
 
 # --- TAMBAHAN: event yang butangnya aktif ---
 ACTIVE_EVENT_KEYS = {"event_3"}
-ACTIVE_EVENT_START = {"event_3": "2026-12-31"}
 # --------------------------------------------
 
 STATUS_BADGES = {
@@ -74,10 +73,7 @@ def build_events():
         open_date = parse_date(data.get("reg_open_date", FALLBACK_OPEN_DATES.get(idx + 1)))
 
         # --- Jika event aktif, paksa status 'open' (Hijau) ---
-        active_start = parse_date(ACTIVE_EVENT_START.get(key))
-        active = key in ACTIVE_EVENT_KEYS and (
-            active_start is None or TODAY >= active_start
-        )
+        active = key in ACTIVE_EVENT_KEYS
 
         if active:
             status, note = "open", "Pendaftaran kini dibuka"
