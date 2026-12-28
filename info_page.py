@@ -161,11 +161,16 @@ with nav_col3:
 # 5. HERO
 # ==========================================
 
+active_event_names = [e["name"] for e in events_list if e["active"]]
+
 with st.container(border=True):
     st.header("🛍️ Pendaftaran Vendor PFM", anchor=False)
     st.write("Jom berniaga bersama PFM. Daftar sebagai vendor dan pilih ruang niaga anda.")
     st.write("**Slot adalah terhad.**")
-    st.success("🎉 Pendaftaran PFM X Xmas kini dibuka !")
+    if active_event_names:
+        st.success(f"🎉 Pendaftaran {active_event_names[0]} kini dibuka !")
+    else:
+        st.info("Tiada pendaftaran dibuka buat masa ini.")
 
 
 # ==========================================
