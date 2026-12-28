@@ -703,7 +703,7 @@ st.caption("Pelan susun atur ruang niaga dan tapak rasmi di perkarangan Penang F
 with st.container(border=True):
     layout_path = Path("assets/layoutnewyear.jpeg")
     if layout_path.exists():
-        st.image("assets/layout.png", caption="Pelan Susun Atur Tapak PFM Car Boot Sale", use_container_width=True)
+        st.image("assets/layoutnewyear.jpeg", caption="Pelan Susun Atur Tapak PFM Car Boot Sale", use_container_width=True)
     else:
         st.warning("⚠️ Fail gambar `layout.png` tidak dijumpai di dalam folder `assets/`.")
 
