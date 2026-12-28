@@ -258,6 +258,11 @@ if events_list:
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
                 bg_mime = "image/png"
+        elif ev["key"] == "event_3":
+            img_path = base_dir / "assets" / "headerpfm.jpeg"
+            if img_path.exists():
+                bg_image_base64 = get_base64_image(img_path)
+                bg_mime = "image/jpeg"
                 
         # Pasang background jika ada gambar (tak kira active atau closed)
         if bg_image_base64:
