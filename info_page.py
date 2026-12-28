@@ -211,7 +211,7 @@ st.caption("Sila baca peraturan dan syarat kami sebelum membuat pendaftaran.")
 with st.container(border=True):
     st.markdown("**Peraturan & Syarat Vendor PFM**")
     st.caption("Muat turun dokumen syarat vendor untuk rujukan anda sebelum mendaftar.")
-    pdf_path = Path(__file__).parent / "assets" / "rules.pdf"
+    pdf_path = Path(__file__).parent / "assets" / "rulesny.pdf"
     if pdf_path.exists():
         st.download_button(
             label="📥 Muat turun terma & syarat",
