@@ -633,7 +633,7 @@ SHEET_URL = (
     or st.secrets.get("connections", {}).get("gsheets", {}).get("spreadsheet", "")
 )
 
-df = load_sheet_safe(conn, "Vendors", ttl=0, spreadsheet_url=SHEET_URL)
+df = load_sheet_safe(conn, "Vendors", ttl=60, spreadsheet_url=SHEET_URL)
 
 if df is None:
     st.stop()
@@ -708,7 +708,7 @@ df["Notes"] = df["Notes"].astype("object").fillna("").astype(str)
 # ============================================================
 # LOAD PAYMENTS (DARI GOOGLE FORM)
 # ============================================================
-payments_df = load_sheet_safe(conn, "Payments", ttl=0, spreadsheet_url=SHEET_URL)
+payments_df = load_sheet_safe(conn, "Payments", ttl=60, spreadsheet_url=SHEET_URL)
 if payments_df is None or payments_df.empty:
     payments_df = pd.DataFrame(
         columns=[
@@ -841,7 +841,7 @@ def others_pending():
 
 def safe_update(conn, df, sheet_name="Vendors"):
     try:
-        fresh = load_sheet_safe(conn, sheet_name, ttl=0, spreadsheet_url=SHEET_URL)
+        fresh = load_sheet_safe(conn, sheet_name, ttl=60, spreadsheet_url=SHEET_URL)
     except Exception:
         fresh = None
 
