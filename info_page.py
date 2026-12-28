@@ -264,7 +264,7 @@ if events_list:
                 bg_image_base64 = get_base64_image(img_path)
                 bg_mime = "image/png"
         elif ev["key"] == "event_3":
-            img_path = base_dir / "assets" / "headerpfm.jpeg"
+            img_path = base_dir / "assets" / "cbs-vol.5-png"
             if img_path.exists():
                 bg_image_base64 = get_base64_image(img_path)
                 bg_mime = "image/jpeg"
