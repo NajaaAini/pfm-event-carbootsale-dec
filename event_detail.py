@@ -123,18 +123,16 @@ def normalize_plate(series):
     return series.astype(str).apply(lambda p: _clean_plate_str(p))
 
 def get_category_price(vendor_type):
+    """Pulangkan (harga_4_hari, harga_2_hari)."""
     try:
         if vendor_type == "Car Boot Sales":
-            return float(ev_data.get("price_car_boot", 160))
+            return float(ev_data.get("price_car_boot", 180)), float(ev_data.get("price_car_boot_2", 110))
         elif vendor_type == "F&B":
-            return float(ev_data.get("price_fb", 400))
-        # 🔴 DIBUANG: Food Truck
-        # elif vendor_type == "Food Truck":
-        #     return float(ev_data.get("price_ft", 400))
+            return float(ev_data.get("price_fb", 450)), float(ev_data.get("price_fb_2", 240))
         else:
-            return float(ev_data.get("price_others", 200))
+            return float(ev_data.get("price_others", 220)), float(ev_data.get("price_others_2", 130))
     except Exception:
-        return 0.0
+        return 0.0, 0.0
 
 def get_deposit(vendor_type):
     try:
@@ -351,20 +349,53 @@ def show_proof_uploaded_dialog(row, plate, proof_upload_time, products_text=""):
     if st.button("Tutup", width="stretch"): st.rerun()
 
 @st.dialog("💳 Maklumat Pembayaran", width="large")
-def show_payment_dialog(row, plate, vendor_type, cat_price, deposit_amount, addon_price, total_price, admin_note="", products_text=""):
-    # --- HEADER JUMLAH ---
+def show_payment_dialog(row, plate, vendor_type, cat_price_4, cat_price_2, deposit_amount, addon_price, admin_note="", products_text=""):
+    # --- KATEGORI & HARGA 4 HARI / 2 HARI ---
     st.markdown(
         f"<div style='text-align:center; padding:0.2rem 0 0.4rem 0;'>"
-        f"<div style='font-size:0.7rem; color:#9a3412; font-weight:700; text-transform:uppercase;'>💰 Jumlah Perlu Dibayar</div>"
-        f"<div style='font-size:1.8rem; font-weight:800; color:#7c2d12; line-height:1.1;'>{format_rm(total_price)}</div>"
-        f"<div style='font-size:0.78rem; color:#b45309; margin-top:0.35rem;'>"
-        f"⚠️ Sila buat pembayaran <b>penuh</b> mengikut jumlah di atas"
-        f"</div>"
+        f"<div style='font-size:0.75rem; color:#9a3412; font-weight:700; text-transform:uppercase;'>💰 Harga Sewa Tapak</div>"
+        f"<div style='font-size:0.95rem; font-weight:700; color:#7c2d12; margin-top:0.2rem;'>{vendor_type}</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
 
-    # --- KOTAK AMARAN PEMBAYARAN PENUH ---
+    # --- DUA PILIHAN HARGA ---
+    p1, p2 = st.columns(2)
+    with p1:
+        st.markdown(
+            f"<div style='background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; "
+            f"padding:0.7rem; text-align:center;'>"
+            f"<div style='font-size:0.75rem; color:#166534; font-weight:700; text-transform:uppercase;'>4 Hari</div>"
+            f"<div style='font-size:1.3rem; font-weight:800; color:#14532d;'>{format_rm(cat_price_4)}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    with p2:
+        st.markdown(
+            f"<div style='background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; "
+            f"padding:0.7rem; text-align:center;'>"
+            f"<div style='font-size:0.75rem; color:#1d4ed8; font-weight:700; text-transform:uppercase;'>2 Hari</div>"
+            f"<div style='font-size:1.3rem; font-weight:800; color:#1e3a8a;'>{format_rm(cat_price_2)}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+    # --- DEPOSIT & ADD ON (kalau ada) ---
+    extra_parts = []
+    if deposit_amount > 0:
+        extra_parts.append(f"🔒 Deposit: <b>{format_rm(deposit_amount)}</b>")
+    if addon_price > 0:
+        extra_parts.append(f"➕ Add On: <b>{format_rm(addon_price)}</b>")
+    if extra_parts:
+        st.markdown(
+            f"<div style='background:#fafaf9; border-radius:6px; padding:0.5rem 0.8rem; "
+            f"margin:0.3rem 0; font-size:0.82rem; color:#57534e; text-align:center;'>"
+            + " | ".join(extra_parts) +
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+    # --- AMARAN PEMBAYARAN PENUH ---
     st.markdown(
         "<div style='background:#fef3c7; border-left:4px solid #d97706; "
         "border-radius:6px; padding:0.55rem 0.8rem; margin:0.3rem 0; "
@@ -375,32 +406,62 @@ def show_payment_dialog(row, plate, vendor_type, cat_price, deposit_amount, addo
         unsafe_allow_html=True,
     )
 
-    # --- BREAKDOWN ---
-    st.markdown(
-        f"<div style='background:#fafaf9; border-radius:6px; padding:0.5rem 0.8rem; margin:0.3rem 0; font-size:0.82rem; color:#57534e; text-align:center;'>"
-        f"📦 {vendor_type}: <b>{format_rm(cat_price)}</b> "
-        f"{f'| 🔒 Deposit: <b>{format_rm(deposit_amount)}</b>' if deposit_amount > 0 else ''} "
-        f"{f'| ➕ Add On: <b>{format_rm(addon_price)}</b>' if addon_price > 0 else ''}"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+    # --- REMARK VENDOR ---
+    vendor_remark = str(row.get(COL_REMARK, "")).strip() if pd.notna(row.get(COL_REMARK)) else ""
+    if vendor_remark and vendor_remark.lower() not in ("nan", "none", "null"):
+        st.markdown(
+            f"<div style='background:#faf5ec; border-left:4px solid #78350f; "
+            f"border-radius:8px; padding:0.6rem 0.9rem; margin:0.4rem 0;'>"
+            f"<div style='font-size:0.7rem; color:#78350f; letter-spacing:0.04em; "
+            f"font-weight:700; text-transform:uppercase; margin-bottom:0.25rem;'>"
+            f"📋 Remark Anda</div>"
+            f"<div style='font-size:0.82rem; color:#44403c; white-space:pre-wrap; "
+            f"line-height:1.4;'>{vendor_remark}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
     if admin_note:
-        st.markdown(f"<div style='background:#eff6ff; border-left:3px solid #2563eb; border-radius:6px; padding:0.5rem 0.8rem; font-size:0.82rem; color:#44403c; margin:0.3rem 0;'><b>Nota Admin:</b> {admin_note}</div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div style='background:#eff6ff; border-left:3px solid #2563eb; "
+            f"border-radius:6px; padding:0.5rem 0.8rem; font-size:0.82rem; "
+            f"color:#44403c; margin:0.3rem 0;'><b>Nota Admin:</b> {admin_note}</div>",
+            unsafe_allow_html=True,
+        )
 
     if products_text:
         render_products_box(products_text)
 
     # --- MAKLUMAT BANK ---
-    st.markdown("<div style='font-size:0.7rem; color:#78716c; font-weight:700; text-transform:uppercase; margin-top:0.4rem;'>🏦 Maklumat Bank</div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div style='font-size:0.7rem; color:#78716c; font-weight:700; "
+        "text-transform:uppercase; margin-top:0.4rem;'>🏦 Maklumat Bank</div>",
+        unsafe_allow_html=True,
+    )
     bc1, bc2 = st.columns(2)
     with bc1:
-        st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'><b>MAYBANK</b><br>PRINTHERO MERCHANDISE</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; "
+            "padding:0.5rem;'><b>MAYBANK</b><br>PRINTHERO MERCHANDISE</div>",
+            unsafe_allow_html=True,
+        )
     with bc2:
-        st.markdown("<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; padding:0.5rem;'>Akaun: <b>557054621057</b><br>Remark: <b>PFMCBS + 4 digit tel</b><br><span style='color:#b45309; font-weight:600;'>Bayar penuh (full payment)</span></div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='font-size:0.8rem; background:#eff6ff; border-radius:6px; "
+            "padding:0.5rem;'>Akaun: <b>557054621057</b><br>"
+            "Remark: <b>PFMCBS + 4 digit tel</b><br>"
+            "<span style='color:#b45309; font-weight:600;'>Bayar penuh (full payment)</span></div>",
+            unsafe_allow_html=True,
+        )
 
-    st.link_button("📤 Upload bukti pembayaran dan pemilihan slot", ev_data.get("payment_form_url", form_url), width="stretch", type="primary")
-    if st.button("Tutup", width="stretch"): st.rerun()
+    st.link_button(
+        "📤 Upload bukti pembayaran dan pemilihan slot",
+        ev_data.get("payment_form_url", form_url),
+        width="stretch",
+        type="primary",
+    )
+    if st.button("Tutup", width="stretch"):
+        st.rerun()
 
 @st.dialog("✕ Permohonan Tidak Berjaya", width="large")
 def show_reject_dialog(row, plate, reject_reason, products_text=""):
@@ -629,18 +690,17 @@ if submitted and query:
 
                 elif not paid and not has_uploaded_proof:
                     vendor_type = str(row.get(COL_TYPE, "")).strip()
-                    cat_price = get_category_price(vendor_type)
+                    cat_price_4, cat_price_2 = get_category_price(vendor_type)
                     deposit_amount = get_deposit(vendor_type)
                     addon_str_raw = str(row.get(COL_ADDON, "") or "")
                     addon_price = get_addon_price(addon_str_raw)
-                    total_price = cat_price + deposit_amount + addon_price
 
                     admin_note_for_popup = str(row.get("Notes", "")).strip() if pd.notna(row.get("Notes")) else ""
 
-                    if total_price > 0:
+                    if cat_price_4 > 0 or cat_price_2 > 0:
                         show_payment_dialog(
                             row, plate_norm, vendor_type,
-                            cat_price, deposit_amount, addon_price, total_price,
+                            cat_price_4, cat_price_2, deposit_amount, addon_price,
                             admin_note=admin_note_for_popup,
                             products_text=products_text,
                         )
