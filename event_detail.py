@@ -672,11 +672,11 @@ st.markdown("<h3 style='font-size: 1.6rem;'>💰 Harga Sewa Tapak & Deposit</h3>
 st.caption("Nota: Deposit dipulangkan selepas acara tamat tertakluk kepada peraturan tapak. Kadar sewa tidak termasuk deposit.")
 
 pricing_rows = [
-    {"Kategori Tapak": "Car Boot Sales", "Kadar Sewa": format_rm(ev_data.get("price_car_boot", 180)), "Deposit": format_rm(0)},
-    {"Kategori Tapak": "F&B", "Kadar Sewa": format_rm(ev_data.get("price_fb", 450)), "Deposit": format_rm(ev_data.get("deposit_fb", 100))},
+    {"Kategori Tapak": "Car Boot Sales", "Harga 4 Hari": "RM 180", "Harga 2 Hari": "RM 110", "Deposit": "-"},
+    {"Kategori Tapak": "F&B", "Harga 4 Hari": "RM 450", "Harga 2 Hari": "RM 240", "Deposit": "+RM 100"},
     # 🔴 DIBUANG: Food Truck
     # {"Kategori Tapak": "Food Truck", "Kadar Sewa": format_rm(ev_data.get("price_ft", 400)), "Deposit": format_rm(ev_data.get("deposit_ft", 100))},
-    {"Kategori Tapak": "Arts / Crafts & Lain-lain", "Kadar Sewa": format_rm(ev_data.get("price_others", 220)), "Deposit": format_rm(ev_data.get("deposit_others", 50))},
+    {"Kategori Tapak": "Arts & Craft & Others", "Harga 4 Hari": "RM 220", "Harga 2 Hari": "RM 130", "Deposit": "+RM 50"},
 ]
 st.dataframe(pd.DataFrame(pricing_rows), hide_index=True, use_container_width=True)
 
@@ -726,17 +726,3 @@ st.divider()
 # 9. HUBUNGI ADMIN
 # ==========================================
 st.link_button("📲 Ada Pertanyaan? Hubungi Admin di WhatsApp", whatsapp_admin, use_container_width=True)
-
-# ==========================================
-# 10. TAMBAHAN: HARGA TERKINI (4 HARI / 2 HARI)
-# ==========================================
-st.divider()
-st.markdown("<h3 style='font-size: 1.6rem;'>📋 Harga Sewa Tapak (4 Hari / 2 Hari)</h3>", unsafe_allow_html=True)
-st.caption("Harga sewa mengikut tempoh penyertaan. Deposit dikenakan bagi kategori F&B dan Arts & Craft & Others.")
-
-harga_rows = [
-    {"Kategori Tapak": "Car Boot Sales", "Harga 4 Hari": "RM 180", "Harga 2 Hari": "RM 110", "Deposit": "-"},
-    {"Kategori Tapak": "Vendor F&B", "Harga 4 Hari": "RM 450", "Harga 2 Hari": "RM 240", "Deposit": "+RM 100"},
-    {"Kategori Tapak": "Arts & Craft & Others", "Harga 4 Hari": "RM 220", "Harga 2 Hari": "RM 130", "Deposit": "+RM 50"},
-]
-st.dataframe(pd.DataFrame(harga_rows), hide_index=True, use_container_width=True)
