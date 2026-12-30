@@ -15,7 +15,7 @@ st.set_page_config(page_title="Admin Panel", layout="wide", initial_sidebar_stat
 apply_style()
 
 # ============================================================
-# PROFESSIONAL CSS (Sidebar CSS dibuang supaya ikut style.py)
+# PROFESSIONAL CSS
 # ============================================================
 st.markdown("""
 <style>
@@ -270,13 +270,12 @@ ADMIN_NAME = st.session_state.get("admin_name", "Admin")
 
 
 # ============================================================
-# AMBIL EVENT DARI SESSION STATE (ELAK DROPDOWN KELUAR 2 KALI)
+# AMBIL EVENT DARI SESSION STATE
 # ============================================================
 if 'active_event' in st.session_state:
     active_event = st.session_state['active_event']
     event_name = st.session_state.get('active_event_name', 'Event 1')
 else:
-    # Fallback jika page ni di-run terus tanpa melalui streamlit_app.py
     active_event, event_name = get_active_event()
     st.session_state['active_event'] = active_event
     st.session_state['active_event_name'] = event_name
@@ -511,35 +510,6 @@ def _normalize_type(v):
     return str(v).strip().lower()
 
 
-def get_category_price(vendor_type):
-    vt = _normalize_type(vendor_type)
-    try:
-        if vt == "car boot sales":
-            return float(active_event["price_car_boot"])
-        elif vt == "f&b":
-            return float(active_event["price_fb"])
-        elif vt == "food truck":
-            return float(active_event["price_ft"])
-        else:
-            return float(active_event["price_others"])
-    except Exception:
-        return 0.0
-
-
-def get_deposit(vendor_type):
-    vt = _normalize_type(vendor_type)
-    try:
-        if vt == "f&b":
-            return float(active_event["deposit_fb"])
-        elif vt == "food truck":
-            return float(active_event["deposit_ft"])
-        elif vt == "arts/crafts & others":
-            return float(active_event.get("deposit_others", 100))
-        return 0.0
-    except Exception:
-        return 0.0
-
-
 def format_rm(amount):
     try:
         return f"RM {float(amount):,.2f}"
@@ -576,11 +546,6 @@ def format_timestamp_display(raw):
     return s
 
 
-def get_vendor_total(vendor_type, addon_str=None):
-    """Kekalkan parameter addon_str untuk elak error panggilan lama."""
-    return get_category_price(vendor_type) + get_deposit(vendor_type)
-
-
 def _df_to_str(df_):
     out = df_.copy()
     for c in out.columns:
@@ -603,7 +568,6 @@ def format_lot_display(info, vendor_type):
     if not parts:
         return "—"
 
-    # Utamakan lot ikut kategori
     if vt == "car boot sales" and info.get("parking_lot"):
         return f"🅿️ {info['parking_lot']}"
     if vt == "f&b" and info.get("fnb_lot"):
@@ -654,7 +618,6 @@ def build_drive_proof_url(raw_link):
 # ============================================================
 conn = st.connection("gsheets", type=GSheetsConnection)
 
-# --- TAMBAHAN: Ambil URL sheet ikut event yang dipilih ---
 SHEET_URL = (
     active_event.get("sheet_url")
     or active_event.get("previous_sheet_url")
@@ -764,15 +727,6 @@ def _clean_payment_val(v):
     if s.lower() in ("nan", "none", "nat", "null"):
         return ""
     return s
-
-
-def _pick_col(df_, *candidates):
-    norm = {str(c).strip().lower().replace(" ", ""): c for c in df_.columns}
-    for cand in candidates:
-        key = cand.strip().lower().replace(" ", "")
-        if key in norm:
-            return norm[key]
-    return None
 
 
 def get_vendor_payment_info(plate):
@@ -917,6 +871,7 @@ with st.sidebar:
             "5️⃣ Vendor Diluluskan",
             "6️⃣ Semua Vendor",
             "7️⃣ ⚙️ Tindakan Admin",
+            "8️⃣ 💰 Senarai Harga Tapak",
         ],
         label_visibility="visible",
         key="admin_nav",
@@ -1668,9 +1623,6 @@ if show_section("2️⃣ Permohonan Menunggu"):
                         else:
                             st.caption("🛍️ _(Tiada senarai produk diisi)_")
 
-                        v_total = get_vendor_total(v_type)
-                        st.caption(f"💰 Total: {format_rm(v_total)}")
-
                         remark_text = clean_text(row.get(remark_col, "")) if remark_col else ""
                         st.markdown(
                             f"<div style='font-size:0.72rem; font-weight:700; color:#92400e; "
@@ -1725,7 +1677,6 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
                 "F&B Category": clean_cat_str(row.get(COL_CAT, "")) or "—",
                 "Remark": clean_text(row.get(remark_col, "")) if remark_col else "",
                 "Lot": format_lot_display(info, v_type),
-                "Total": format_rm(get_vendor_total(v_type)),
                 "Status": str(row.get("Status", "")).strip(),
                 "Timestamp": format_timestamp_display(info.get("timestamp", "")),
                 "Bukti": proof_url,
@@ -1764,20 +1715,17 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
 
             new_df = new_df.sort_values(["Kategori", "Plate"]).reset_index(drop=True)
 
-            # ---- Tambah column checkbox (default False) ----
             new_df.insert(0, "✓", False)
 
-            # ---- Susun column untuk editor ----
             editor_cols = ["✓", "Bukti", "Plate", "Nama", "Telefon",
                            "Kategori", "F&B Category", "Remark", "Lot",
-                           "Total", "Status", "Timestamp"]
+                           "Status", "Timestamp"]
             editor_df = new_df[editor_cols].copy()
 
             for c in ["Plate", "Nama", "Telefon", "Kategori", "F&B Category",
-                      "Remark", "Lot", "Total", "Status", "Timestamp"]:
+                      "Remark", "Lot", "Status", "Timestamp"]:
                 editor_df[c] = editor_df[c].astype(str)
 
-            # ---- Data editor ----
             edited = st.data_editor(
                 editor_df,
                 hide_index=True,
@@ -1797,15 +1745,13 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
                     "F&B Category": st.column_config.TextColumn("F&B Cat", width="small"),
                     "Remark": st.column_config.TextColumn("Remark", width="medium"),
                     "Lot": st.column_config.TextColumn("Lot", width="small"),
-                    "Total": st.column_config.TextColumn("Total", width="small"),
                     "Status": st.column_config.TextColumn("Status", width="small"),
                     "Timestamp": st.column_config.TextColumn("Timestamp", width="medium"),
                 },
                 disabled=["Bukti", "Plate", "Nama", "Telefon", "Kategori",
-                          "F&B Category", "Remark", "Lot", "Total", "Status", "Timestamp"],
+                          "F&B Category", "Remark", "Lot", "Status", "Timestamp"],
             )
 
-            # ---- Kira yang ditick ----
             ticked = edited[edited["✓"] == True]
 
             st.markdown("")
@@ -2001,7 +1947,6 @@ if show_section("5️⃣ Vendor Diluluskan"):
                     "F&B Category": clean_cat_str(row.get(COL_CAT, "")) or "—",
                     "Remark": clean_text(row.get(remark_col, "")) if remark_col else "",
                     "Lot": lot_val or "—",
-                    "Total": format_rm(get_vendor_total(row_type)),
                     "Bukti": info.get("proof_url", "") or "—",
                 })
 
@@ -2028,7 +1973,6 @@ if show_section("5️⃣ Vendor Diluluskan"):
                     "F&B Category": st.column_config.TextColumn("F&B Category", width="medium"),
                     "Remark": st.column_config.TextColumn("Remark", width="medium"),
                     "Lot": st.column_config.TextColumn("Lot", width="small"),
-                    "Total": st.column_config.TextColumn("Total", width="small"),
                     "Bukti": st.column_config.LinkColumn("Bukti", display_text="Buka 📄", width="small"),
                 },
             )
@@ -2118,9 +2062,6 @@ if show_section("6️⃣ Semua Vendor"):
         lambda p: get_vendor_payment_info(p).get("proof_url") or None
     )
 
-    display_df["Total Price"] = display_df.apply(
-        lambda r: format_rm(get_vendor_total(r[COL_TYPE])), axis=1)
-
     drop_exact = {
         "Media Sosial Perniagaan (Jika Ada)",
         "Notes", "TOTAL PRICE", "Jenis Model Kenderaan", "Email address", "Nama/Name",
@@ -2154,7 +2095,7 @@ if show_section("6️⃣ Semua Vendor"):
 
     priority_cols = [COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, COL_REMARK,
                      "Parking Lot", "F&B Lot", "Food Truck Lot", "Arts & Crafts Lot",
-                     "Timestamp", "Total Price", "Upload Bukti Bayaran"]
+                     "Timestamp", "Upload Bukti Bayaran"]
     ordered_cols = [c for c in priority_cols if c in display_df.columns] + \
                    [c for c in display_df.columns if c not in priority_cols]
     display_df = display_df[ordered_cols]
@@ -2428,5 +2369,65 @@ if show_section("7️⃣ ⚙️ Tindakan Admin"):
                         )
                         if delete_clicked:
                             confirm_delete_dialog(plate, name, row.name)
+
+    st.divider()
+
+
+# ============================================================
+# SECTION 8 — SENARAI HARGA TAPAK (RUJUKAN ADMIN)
+# ============================================================
+if show_section("8️⃣ 💰 Senarai Harga Tapak"):
+    section_header("8", "Senarai Harga Tapak & Deposit",
+                   "Rujukan kadar sewa mengikut tempoh (4 Hari / 2 Hari)")
+
+    try:
+        price_cb_4 = float(active_event.get("price_car_boot", 180))
+        price_cb_2 = float(active_event.get("price_car_boot_2", 110))
+        price_fb_4 = float(active_event.get("price_fb", 450))
+        price_fb_2 = float(active_event.get("price_fb_2", 240))
+        price_ot_4 = float(active_event.get("price_others", 220))
+        price_ot_2 = float(active_event.get("price_others_2", 130))
+        dep_fb     = float(active_event.get("deposit_fb", 100))
+        dep_ot     = float(active_event.get("deposit_others", 50))
+    except Exception:
+        price_cb_4 = 180; price_cb_2 = 110
+        price_fb_4 = 450; price_fb_2 = 240
+        price_ot_4 = 220; price_ot_2 = 130
+        dep_fb = 100; dep_ot = 50
+
+    harga_rows = [
+        {
+            "Kategori Tapak": "Car Boot Sales",
+            "Harga 4 Hari": format_rm(price_cb_4),
+            "Harga 2 Hari": format_rm(price_cb_2),
+            "Deposit": "-",
+        },
+        {
+            "Kategori Tapak": "F&B",
+            "Harga 4 Hari": format_rm(price_fb_4),
+            "Harga 2 Hari": format_rm(price_fb_2),
+            "Deposit": f"+{format_rm(dep_fb)}",
+        },
+        {
+            "Kategori Tapak": "Arts & Craft & Others",
+            "Harga 4 Hari": format_rm(price_ot_4),
+            "Harga 2 Hari": format_rm(price_ot_2),
+            "Deposit": f"+{format_rm(dep_ot)}",
+        },
+    ]
+
+    st.dataframe(pd.DataFrame(harga_rows), hide_index=True, use_container_width=True)
+
+    st.markdown(
+        "<div style='background:#fef3c7; border-left:4px solid #d97706; "
+        "border-radius:8px; padding:0.6rem 0.9rem; margin:0.75rem 0; "
+        "font-size:0.85rem; color:#78350f;'>"
+        "💳 <b>Nota:</b> Pembayaran dibuat secara <b>penuh</b> (sewa + deposit). "
+        "Vendor pilih tempoh (4 Hari / 2 Hari) semasa buat pembayaran dan catat dalam Remark."
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
 
 st.divider()
