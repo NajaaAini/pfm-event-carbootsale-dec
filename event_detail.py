@@ -380,7 +380,7 @@ def show_payment_dialog(row, plate, vendor_type, cat_price_4, cat_price_2, depos
             unsafe_allow_html=True,
         )
 
-    # --- DEPOSIT & ADD ON (kalau ada) ---
+    # --- DEPOSIT & ADD ON ---
     extra_parts = []
     if deposit_amount > 0:
         extra_parts.append(f"🔒 Deposit: <b>{format_rm(deposit_amount)}</b>")
@@ -406,20 +406,43 @@ def show_payment_dialog(row, plate, vendor_type, cat_price_4, cat_price_2, depos
         unsafe_allow_html=True,
     )
 
-    # --- REMARK VENDOR ---
+    # --- REMARK & SENARAI PRODUK (SEBELAH-MENYEBELAH) ---
     vendor_remark = str(row.get(COL_REMARK, "")).strip() if pd.notna(row.get(COL_REMARK)) else ""
-    if vendor_remark and vendor_remark.lower() not in ("nan", "none", "null"):
-        st.markdown(
-            f"<div style='background:#faf5ec; border-left:4px solid #78350f; "
-            f"border-radius:8px; padding:0.6rem 0.9rem; margin:0.4rem 0;'>"
-            f"<div style='font-size:0.7rem; color:#78350f; letter-spacing:0.04em; "
-            f"font-weight:700; text-transform:uppercase; margin-bottom:0.25rem;'>"
-            f"📋 Remark Anda</div>"
-            f"<div style='font-size:0.82rem; color:#44403c; white-space:pre-wrap; "
-            f"line-height:1.4;'>{vendor_remark}</div>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
+    has_remark = bool(vendor_remark and vendor_remark.lower() not in ("nan", "none", "null"))
+    has_products = bool(products_text)
+
+    if has_products or has_remark:
+        col_prod, col_rem = st.columns(2)
+        with col_prod:
+            if has_products:
+                render_products_box(products_text)
+            else:
+                st.markdown(
+                    "<div style='background:#faf5ec; border-left:4px solid #d6d3d1; "
+                    "border-radius:8px; padding:0.6rem 0.9rem; margin:0.4rem 0; "
+                    "font-size:0.82rem; color:#a8a29e;'>Tiada senarai produk.</div>",
+                    unsafe_allow_html=True,
+                )
+        with col_rem:
+            if has_remark:
+                st.markdown(
+                    f"<div style='background:#faf5ec; border-left:4px solid #78350f; "
+                    f"border-radius:8px; padding:0.6rem 0.9rem; margin:0.4rem 0;'>"
+                    f"<div style='font-size:0.7rem; color:#78350f; letter-spacing:0.04em; "
+                    f"font-weight:700; text-transform:uppercase; margin-bottom:0.25rem;'>"
+                    f"📋 Remark Anda</div>"
+                    f"<div style='font-size:0.82rem; color:#44403c; white-space:pre-wrap; "
+                    f"line-height:1.4;'>{vendor_remark}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    "<div style='background:#faf5ec; border-left:4px solid #d6d3d1; "
+                    "border-radius:8px; padding:0.6rem 0.9rem; margin:0.4rem 0; "
+                    "font-size:0.82rem; color:#a8a29e;'>Tiada remark.</div>",
+                    unsafe_allow_html=True,
+                )
 
     if admin_note:
         st.markdown(
@@ -428,9 +451,6 @@ def show_payment_dialog(row, plate, vendor_type, cat_price_4, cat_price_2, depos
             f"color:#44403c; margin:0.3rem 0;'><b>Nota Admin:</b> {admin_note}</div>",
             unsafe_allow_html=True,
         )
-
-    if products_text:
-        render_products_box(products_text)
 
     # --- MAKLUMAT BANK ---
     st.markdown(
