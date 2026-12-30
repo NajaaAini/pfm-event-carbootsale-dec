@@ -726,3 +726,17 @@ st.divider()
 # 9. HUBUNGI ADMIN
 # ==========================================
 st.link_button("📲 Ada Pertanyaan? Hubungi Admin di WhatsApp", whatsapp_admin, use_container_width=True)
+
+# ==========================================
+# 10. TAMBAHAN: HARGA TERKINI (4 HARI / 2 HARI)
+# ==========================================
+st.divider()
+st.markdown("<h3 style='font-size: 1.6rem;'>📋 Harga Sewa Tapak (4 Hari / 2 Hari)</h3>", unsafe_allow_html=True)
+st.caption("Harga sewa mengikut tempoh penyertaan. Deposit dikenakan bagi kategori F&B dan Arts & Craft & Others.")
+
+harga_rows = [
+    {"Kategori Tapak": "Car Boot Sales", "Harga 4 Hari": "RM 180", "Harga 2 Hari": "RM 110", "Deposit": "-"},
+    {"Kategori Tapak": "Vendor F&B", "Harga 4 Hari": "RM 450", "Harga 2 Hari": "RM 240", "Deposit": "+RM 100"},
+    {"Kategori Tapak": "Arts & Craft & Others", "Harga 4 Hari": "RM 220", "Harga 2 Hari": "RM 130", "Deposit": "+RM 50"},
+]
+st.dataframe(pd.DataFrame(harga_rows), hide_index=True, use_container_width=True)
