@@ -588,6 +588,34 @@ def _df_to_str(df_):
     return out
 
 
+def format_lot_display(info, vendor_type):
+    """Pulangkan string No. Lot berdasarkan kategori vendor."""
+    vt = str(vendor_type or "").strip().lower()
+    parts = []
+    if info.get("parking_lot"):
+        parts.append(f"Parking: {info['parking_lot']}")
+    if info.get("fnb_lot"):
+        parts.append(f"F&B: {info['fnb_lot']}")
+    if info.get("ft_lot"):
+        parts.append(f"Food Truck: {info['ft_lot']}")
+    if info.get("arts_lot"):
+        parts.append(f"Arts/Crafts: {info['arts_lot']}")
+    if not parts:
+        return "—"
+
+    # Utamakan lot ikut kategori
+    if vt == "car boot sales" and info.get("parking_lot"):
+        return f"🅿️ {info['parking_lot']}"
+    if vt == "f&b" and info.get("fnb_lot"):
+        return f"🍴 {info['fnb_lot']}"
+    if vt == "food truck" and (info.get("ft_lot") or info.get("fnb_lot")):
+        return f"🚚 {info.get('ft_lot') or info.get('fnb_lot')}"
+    if "arts" in vt and info.get("arts_lot"):
+        return f"🎨 {info['arts_lot']}"
+
+    return " · ".join(parts)
+
+
 # ============================================================
 # HELPER — BUILD GOOGLE DRIVE PROOF URL
 # ============================================================
@@ -1067,29 +1095,37 @@ def confirm_verify_payment_dialog(plate, vendor_name):
     proof_url = info.get("proof_url", "")
     ts_display = format_timestamp_display(info.get("timestamp", ""))
 
+    vendor_row = df[df[COL_PLATE] == plate]
+    v_type = ""
+    v_remark = ""
+    if not vendor_row.empty:
+        v_type = str(vendor_row.iloc[0].get(COL_TYPE, "")).strip()
+        v_remark = clean_text(vendor_row.iloc[0].get(COL_REMARK, ""))
+        cur_status = vendor_row.iloc[0]["Status"]
+        cur_paid = vendor_row.iloc[0]["Paid"]
+        st.caption(f"Status semasa: **{cur_status}** · Paid: **{cur_paid}**")
+
     if proof_url:
         st.markdown("**📄 Bukti Bayaran:**")
         st.markdown(f"[🔗 Buka Bukti Bayaran]({proof_url})")
         if ts_display and ts_display != "—":
             st.caption(f"⏰ Dihantar: {ts_display}")
 
-    vendor_row = df[df[COL_PLATE] == plate]
-    if not vendor_row.empty:
-        cur_status = vendor_row.iloc[0]["Status"]
-        cur_paid = vendor_row.iloc[0]["Paid"]
-        st.caption(f"Status semasa: **{cur_status}** · Paid: **{cur_paid}**")
+    lot_display = format_lot_display(info, v_type)
+    if lot_display and lot_display != "—":
+        st.markdown(
+            f"<div style='background:#f0fdf4; border:1px solid #bbf7d0; "
+            f"border-radius:8px; padding:0.6rem 0.85rem; margin:0.5rem 0; "
+            f"font-size:0.88rem; color:#14532d;'>"
+            f"📍 <b>No. Lot Dipilih:</b> {lot_display}</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.caption("📍 No. Lot dipilih: —")
 
-    lot_parts = []
-    if info.get("parking_lot"):
-        lot_parts.append(f"Parking: {info['parking_lot']}")
-    if info.get("fnb_lot"):
-        lot_parts.append(f"F&B: {info['fnb_lot']}")
-    if info.get("ft_lot"):
-        lot_parts.append(f"Food Truck: {info['ft_lot']}")
-    if info.get("arts_lot"):
-        lot_parts.append(f"Arts/Crafts: {info['arts_lot']}")
-    if lot_parts:
-        st.caption("📍 Lot dipilih: " + " · ".join(lot_parts))
+    if v_remark:
+        st.markdown("**📝 Remark Vendor:**")
+        st.markdown(f"<div class='remark-box'>{v_remark}</div>", unsafe_allow_html=True)
 
     st.markdown("")
     st.info("Selepas disahkan, vendor akan masuk ke **Section 5 — Vendor Diluluskan**.")
@@ -1102,7 +1138,7 @@ def confirm_verify_payment_dialog(plate, vendor_name):
             df.loc[df[COL_PLATE] == plate, "Status"] = "Approved"
             safe_update(conn, df, sheet_name="Vendors")
             log_action(conn, ADMIN_NAME, "VERIFY_PAYMENT", plate,
-                       f"Sahkan bayaran: {vendor_name}")
+                       f"Sahkan bayaran: {vendor_name} | Lot: {lot_display}")
             st.toast(f"💰 {plate} bayaran disahkan", icon="💰")
             st.rerun()
     with col2:
@@ -1671,20 +1707,25 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
         (df["Status"].isin(["Pending", "Approved"]))
     ]
 
+    remark_col = _get_remark_col(df)
+
     pending_verify = []
     for _, row in candidates.iterrows():
         plate = row[COL_PLATE]
         info = get_vendor_payment_info(plate)
         proof_url = info.get("proof_url", "")
+        v_type = str(row.get(COL_TYPE, "")).strip()
 
         if proof_url:
             pending_verify.append({
                 "Plate": plate,
                 "Nama": row[COL_NAME],
                 "Telefon": format_phone_display(row.get(COL_PHONE, "")),
-                "Kategori": str(row.get(COL_TYPE, "")).strip(),
+                "Kategori": v_type,
                 "F&B Category": clean_cat_str(row.get(COL_CAT, "")) or "—",
-                "Total": format_rm(get_vendor_total(row.get(COL_TYPE, ""))),
+                "Remark": clean_text(row.get(remark_col, "")) if remark_col else "",
+                "Lot": format_lot_display(info, v_type),
+                "Total": format_rm(get_vendor_total(v_type)),
                 "Status": str(row.get("Status", "")).strip(),
                 "Timestamp": format_timestamp_display(info.get("timestamp", "")),
                 "Bukti": proof_url,
@@ -1728,11 +1769,12 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
 
             # ---- Susun column untuk editor ----
             editor_cols = ["✓", "Bukti", "Plate", "Nama", "Telefon",
-                           "Kategori", "F&B Category", "Total", "Status", "Timestamp"]
+                           "Kategori", "F&B Category", "Remark", "Lot",
+                           "Total", "Status", "Timestamp"]
             editor_df = new_df[editor_cols].copy()
 
             for c in ["Plate", "Nama", "Telefon", "Kategori", "F&B Category",
-                      "Total", "Status", "Timestamp"]:
+                      "Remark", "Lot", "Total", "Status", "Timestamp"]:
                 editor_df[c] = editor_df[c].astype(str)
 
             # ---- Data editor ----
@@ -1753,12 +1795,14 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
                     "Telefon": st.column_config.TextColumn("Telefon", width="small"),
                     "Kategori": st.column_config.TextColumn("Kategori", width="medium"),
                     "F&B Category": st.column_config.TextColumn("F&B Cat", width="small"),
+                    "Remark": st.column_config.TextColumn("Remark", width="medium"),
+                    "Lot": st.column_config.TextColumn("Lot", width="small"),
                     "Total": st.column_config.TextColumn("Total", width="small"),
                     "Status": st.column_config.TextColumn("Status", width="small"),
                     "Timestamp": st.column_config.TextColumn("Timestamp", width="medium"),
                 },
                 disabled=["Bukti", "Plate", "Nama", "Telefon", "Kategori",
-                          "F&B Category", "Total", "Status", "Timestamp"],
+                          "F&B Category", "Remark", "Lot", "Total", "Status", "Timestamp"],
             )
 
             # ---- Kira yang ditick ----
@@ -1782,6 +1826,7 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
                 ):
                     plates_to_verify = ticked["Plate"].tolist()
                     names_map = dict(zip(ticked["Plate"], ticked["Nama"]))
+                    lots_map = dict(zip(ticked["Plate"], ticked["Lot"]))
 
                     for p in plates_to_verify:
                         df.loc[df[COL_PLATE] == p, "Paid"] = True
@@ -1791,7 +1836,7 @@ if show_section("3️⃣ Rekod Bayaran (Baru)"):
 
                     for p in plates_to_verify:
                         log_action(conn, ADMIN_NAME, "VERIFY_PAYMENT", p,
-                                   f"Sahkan bayaran: {names_map.get(p, '')}")
+                                   f"Sahkan bayaran: {names_map.get(p, '')} | Lot: {lots_map.get(p, '—')}")
 
                     st.toast(f"💰 {len(plates_to_verify)} vendor disahkan", icon="💰")
                     st.rerun()
@@ -1845,7 +1890,8 @@ if show_section("4️⃣ Bayaran Pending"):
     else:
         st.warning(f"⚠️ **{len(unpaid)}** vendor belum membuat bayaran.")
 
-        unpaid_display = unpaid[[COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT]].copy()
+        remark_col = _get_remark_col(df)
+        unpaid_display = unpaid[[COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, COL_REMARK]].copy()
         unpaid_display[COL_PHONE] = unpaid_display[COL_PHONE].apply(format_phone_display)
         st.dataframe(_df_to_str(unpaid_display), hide_index=True, use_container_width=True)
 
@@ -1929,6 +1975,7 @@ if show_section("5️⃣ Vendor Diluluskan"):
         if vd_df.empty:
             st.info("Tiada vendor dalam kategori ini.")
         else:
+            remark_col = _get_remark_col(df)
             vd_rows = []
             for _, row in vd_df.iterrows():
                 plate = row[COL_PLATE]
@@ -1952,6 +1999,7 @@ if show_section("5️⃣ Vendor Diluluskan"):
                     "Telefon": format_phone_display(row.get(COL_PHONE, "")),
                     "Kategori": row_type,
                     "F&B Category": clean_cat_str(row.get(COL_CAT, "")) or "—",
+                    "Remark": clean_text(row.get(remark_col, "")) if remark_col else "",
                     "Lot": lot_val or "—",
                     "Total": format_rm(get_vendor_total(row_type)),
                     "Bukti": info.get("proof_url", "") or "—",
@@ -1978,6 +2026,7 @@ if show_section("5️⃣ Vendor Diluluskan"):
                     "Telefon": st.column_config.TextColumn("Telefon", width="small"),
                     "Kategori": st.column_config.TextColumn("Kategori", width="medium"),
                     "F&B Category": st.column_config.TextColumn("F&B Category", width="medium"),
+                    "Remark": st.column_config.TextColumn("Remark", width="medium"),
                     "Lot": st.column_config.TextColumn("Lot", width="small"),
                     "Total": st.column_config.TextColumn("Total", width="small"),
                     "Bukti": st.column_config.LinkColumn("Bukti", display_text="Buka 📄", width="small"),
@@ -2103,7 +2152,7 @@ if show_section("6️⃣ Semua Vendor"):
     if COL_PHONE in display_df.columns:
         display_df[COL_PHONE] = display_df[COL_PHONE].apply(format_phone_display)
 
-    priority_cols = [COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT,
+    priority_cols = [COL_PLATE, COL_NAME, COL_PHONE, COL_TYPE, COL_CAT, COL_REMARK,
                      "Parking Lot", "F&B Lot", "Food Truck Lot", "Arts & Crafts Lot",
                      "Timestamp", "Total Price", "Upload Bukti Bayaran"]
     ordered_cols = [c for c in priority_cols if c in display_df.columns] + \
@@ -2297,6 +2346,8 @@ if show_section("7️⃣ ⚙️ Tindakan Admin"):
             st.caption(f"Menunjukkan **{len(matched)}** vendor.")
             st.markdown("")
 
+            remark_col = _get_remark_col(df)
+
             for idx, (_, row) in enumerate(matched.iterrows()):
                 plate = row[COL_PLATE]
                 name = row[COL_NAME]
@@ -2329,6 +2380,16 @@ if show_section("7️⃣ ⚙️ Tindakan Admin"):
                         f"</div>",
                         unsafe_allow_html=True,
                     )
+
+                    remark_text = clean_text(row.get(remark_col, "")) if remark_col else ""
+                    if remark_text:
+                        st.markdown(
+                            f"<div style='font-size:0.72rem; font-weight:700; color:#92400e; "
+                            f"text-transform:uppercase; letter-spacing:0.06em; margin:0.5rem 0 0.35rem 0;'>"
+                            f"📝 Remark Vendor</div>"
+                            f"<div class='remark-box'>{remark_text}</div>",
+                            unsafe_allow_html=True,
+                        )
 
                     st.markdown("")
 
